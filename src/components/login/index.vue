@@ -7,16 +7,47 @@
 
         <div class="login-wrapper">
             <section class="login-hero">
-                <div class="hero-badge">PRACTICE ADMIN</div>
-                <h1 class="hero-title">让管理<br />更简单、更高效</h1>
+                <div class="hero-badge">ONE PLATFORM · MANY MODULES</div>
+                <h1 class="hero-title">一个平台<br /><span>连接无限可能</span></h1>
                 <p class="hero-desc">
-                    统一的后台管理平台，清晰的数据视图与流畅的操作体验，助你专注于真正重要的工作。
+                    集 3D 场景编辑、实时通讯与多种应用模块于一体，从内容搭建到多端互动，一站式完成。
                 </p>
                 <ul class="hero-points">
-                    <li>统一账号体系，一次登录畅行全站</li>
-                    <li>模块化路由与精细的权限管理</li>
-                    <li>清爽的可视化操作界面</li>
+                    <li>3D 场景编辑器，物品与场景自由摆放</li>
+                    <li>实时聊天与消息互动，沟通零距离</li>
+                    <li>模块化架构，更多玩法与功能持续扩展</li>
                 </ul>
+
+                <div class="hero-modules" aria-hidden="true">
+                    <span class="module-chip chip-3d">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path
+                                d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4L12 2.8Z"
+                                stroke="currentColor"
+                                stroke-width="1.6"
+                                stroke-linejoin="round"
+                            />
+                            <path d="M4 7.4 12 12l8-4.6M12 12v9.2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                        </svg>
+                    </span>
+                    <span class="module-chip chip-chat">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path
+                                d="M4.5 6.2A2.7 2.7 0 0 1 7.2 3.5h9.6a2.7 2.7 0 0 1 2.7 2.7v5.6a2.7 2.7 0 0 1-2.7 2.7H11l-4.3 3.3v-3.3h-.5a2.7 2.7 0 0 1-2.7-2.7V6.2Z"
+                                stroke="currentColor"
+                                stroke-width="1.6"
+                                stroke-linejoin="round"
+                            />
+                            <path d="M8.2 8h7.6M8.2 11.2h4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                        </svg>
+                    </span>
+                    <span class="module-chip chip-app">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <rect x="7" y="2.8" width="10" height="18.4" rx="2.4" stroke="currentColor" stroke-width="1.6" />
+                            <path d="M10.5 18h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                        </svg>
+                    </span>
+                </div>
             </section>
 
             <section class="login-card">
@@ -91,7 +122,7 @@
                     </el-button>
                 </el-form>
 
-                <div class="card-footer">© {{ year }} Practice Web · 后台管理系统</div>
+                <div class="card-footer">© {{ year }} Practice Web · 一站式多模块平台</div>
             </section>
         </div>
     </div>
@@ -254,6 +285,7 @@ const onForgot = () => {
 }
 
 .login-hero {
+    position: relative;
     flex: 1;
     max-width: 520px;
     color: #fff;
@@ -284,6 +316,13 @@ const onForgot = () => {
         -webkit-background-clip: text;
         background-clip: text;
         -webkit-text-fill-color: transparent;
+
+        span {
+            background: linear-gradient(120deg, #7de8f5 0%, #8b9cff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
     }
 
     .hero-desc {
@@ -316,6 +355,65 @@ const onForgot = () => {
                 border-radius: 50%;
                 background: rgba(0, 200, 212, 0.25);
                 box-shadow: inset 0 0 0 4px rgba(0, 200, 212, 0.85);
+            }
+        }
+    }
+
+    .hero-modules {
+        position: absolute;
+        right: -36px;
+        bottom: -74px;
+        width: 200px;
+        height: 150px;
+        pointer-events: none;
+    }
+
+    .module-chip {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 62px;
+        height: 62px;
+        color: #d6fbff;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 18px;
+        box-shadow: 0 14px 30px rgba(10, 25, 80, 0.35);
+        backdrop-filter: blur(10px);
+        animation: cube-float 5.5s ease-in-out infinite;
+
+        svg {
+            width: 30px;
+            height: 30px;
+        }
+
+        &.chip-3d {
+            left: 18px;
+            bottom: 26px;
+            color: #9df3fb;
+            background: linear-gradient(135deg, rgba(0, 200, 212, 0.32), rgba(59, 130, 246, 0.28));
+        }
+
+        &.chip-chat {
+            right: 16px;
+            bottom: 46px;
+            color: #cdd6ff;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.34), rgba(139, 92, 246, 0.24));
+            animation-delay: 1.2s;
+        }
+
+        &.chip-app {
+            right: 58px;
+            top: 4px;
+            width: 54px;
+            height: 54px;
+            color: #e0fbff;
+            animation-delay: 2.3s;
+
+            svg {
+                width: 26px;
+                height: 26px;
             }
         }
     }
@@ -358,7 +456,12 @@ const onForgot = () => {
     }
 
     :deep(.el-form-item) {
-        margin-bottom: 22px;
+        margin-bottom: 24px;
+    }
+
+    :deep(.el-form-item__error) {
+        padding-top: 4px;
+        font-size: 12px;
     }
 
     :deep(.el-input__wrapper) {
@@ -398,6 +501,15 @@ const onForgot = () => {
     :deep(.el-checkbox__label) {
         font-size: 13px;
         color: #6b7280;
+    }
+
+    :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+        border-color: #00c8d4;
+        background-color: #00c8d4;
+    }
+
+    :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
+        color: #4b5563;
     }
 
     .link {
@@ -462,6 +574,17 @@ const onForgot = () => {
 
     to {
         transform: scale(1.1);
+    }
+}
+
+@keyframes cube-float {
+    0%,
+    100% {
+        transform: translateY(0) rotate(-2deg);
+    }
+
+    50% {
+        transform: translateY(-14px) rotate(3deg);
     }
 }
 
