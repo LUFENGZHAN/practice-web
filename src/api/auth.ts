@@ -56,7 +56,7 @@ export default {
         return window.request({
             url: '/auth/heartbeat',
             method: 'get',
-        })
+        },false)
     },
     /** 当前账号在线会话列表 */
     sessions() {
