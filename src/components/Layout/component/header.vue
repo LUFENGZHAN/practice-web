@@ -149,8 +149,8 @@ const handleCommand = async (command: string) => {
     } catch {
         /* 退出接口异常时仍继续清理本地登录态 */
     }
-    tokenStore.setToken('');
-    tokenStore.userInfo = null;
+    tokenStore.reset();
+    routerStore.setTab([]);
     router.replace({ name: 'login' });
     ElMessage.success('已退出登录');
 };

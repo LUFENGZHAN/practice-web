@@ -14,9 +14,9 @@ export default {
 	 */
 	needLogin: true,
     /**
-     * token缓存名称
+     * 本地缓存中保存登录 token 的 key
      */
-    tokenField: 'session_id',
+    tokenField: 'practice_access_token',
 	// 免登路由
 	loginRoute: ['login', 'NotFound'],
 	/**

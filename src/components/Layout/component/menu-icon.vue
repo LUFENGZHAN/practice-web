@@ -1,6 +1,20 @@
 <template>
     <svg class="menu-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <template v-if="name === 'system'">
+        <template v-if="name === 'home'">
+            <path
+                d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.4Z"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+            />
+            <path d="M9.5 20.5v-6h5v6" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+        </template>
+        <template v-else-if="name === 'online'">
+            <rect x="3.5" y="4.5" width="17" height="11.5" rx="1.8" stroke="currentColor" stroke-width="1.7" />
+            <path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="8" cy="10.2" r="1.4" fill="currentColor" />
+        </template>
+        <template v-else-if="name === 'system'">
             <path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
             <circle cx="16" cy="7" r="2" stroke="currentColor" stroke-width="1.7" />
             <circle cx="8" cy="17" r="2" stroke="currentColor" stroke-width="1.7" />

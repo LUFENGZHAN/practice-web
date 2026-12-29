@@ -1,28 +1,54 @@
 import router from './index';
 import config from '@/config';
 import { setRouters, state } from './setRouters';
-// 添加beforeEach钩子，用于打印路径和来源路径
-router.beforeEach(async (to, from, next) => {
+
+const toLogin = (next: any, to: any) => {
+    const query = to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined;
+    next({ name: 'login', query });
+};
+
+// 全局前置守卫：校验登录态（Token）、拉取用户信息、首次登录时动态注册路由
+router.beforeEach(async (to, _from, next) => {
     try {
         if (to.meta?.title) document.title = to.meta.title;
         $store.piniaRouters.setActive(to.path as string || '');
+
         const is_login = config.loginRoute.includes(to.name as string || '');
+        // 刷新页面后从本地缓存恢复 token
+        $store.piniaToken.restoreToken();
 
         if (config.needLogin && !is_login) {
-            if (!$store.piniaToken.userInfo) {
-                await $store.piniaToken.getInformation();
-            }
             if (!$store.piniaToken.information_auth) {
-                return next({ name: 'login' });
+                return toLogin(next, to);
+            }
+            if (!$store.piniaToken.userInfo) {
+                try {
+                    await $store.piniaToken.getInformation();
+                } catch {
+                    return toLogin(next, to);
+                }
             }
         }
+
+        // 已登录时访问登录页，直接进入后台
+        if (to.name === 'login' && $store.piniaToken.information_auth) {
+            try {
+                await $store.piniaToken.getInformation();
+                if ($store.piniaToken.information_auth) {
+                    return next('/');
+                }
+            } catch {
+                /* token 失效时停留在登录页 */
+            }
+        }
+
         if (state.First_login && !is_login) {
             await setRouters(config.remote);
             return next({ ...to, replace: true });
         }
         next();
     } catch (error) {
-        // 获取用户信息失败时回登录页，避免重定向到不存在的路由导致循环请求
+        // 守卫异常时只回登录页（静态路由），避免重定向到未注册路由形成循环请求
         next({ name: 'login' });
     }
 });

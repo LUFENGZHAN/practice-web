@@ -172,12 +172,6 @@ onMounted(() => {
     }
 });
 
-const extractToken = (data: any): string => {
-    if (!data) return '';
-    if (typeof data === 'string') return data;
-    return data.token || data.access_token || data.session_id || data.id || '';
-};
-
 const handleSubmit = async () => {
     if (!formRef.value || loading.value) return;
 
@@ -187,8 +181,11 @@ const handleSubmit = async () => {
     loading.value = true;
     try {
         const res = await auth.login({ username: form.username, password: form.password });
-        const token = extractToken(res?.data);
-        if (token) tokenStore.setToken(token);
+        // 后端返回 { tokenName, tokenValue, expiresIn, user }
+        const token = res?.data?.tokenValue || res?.data?.token || '';
+        if (!token) throw new Error('登录响应异常，未获取到登录凭证');
+        tokenStore.setToken(token);
+        if (res?.data?.user) tokenStore.userInfo = res.data.user;
 
         if (form.remember) {
             localStorage.setItem(REMEMBER_KEY, form.username);
@@ -203,7 +200,7 @@ const handleSubmit = async () => {
                 : '/';
         router.replace(redirect);
     } catch (error: any) {
-        // HTTP 错误已由响应拦截器统一提示，这里只处理业务错误
+        // HTTP 错误已由响应拦截器统一提示，这里只处理非 HTTP 错误
         if (!error?.isAxiosError) {
             const msg = error?.message || error?.msg || error?.errorMsg || '登录失败，请检查账号或密码';
             ElMessage.error(msg);

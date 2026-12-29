@@ -24,29 +24,48 @@ export const useToken = defineStore('token', {
     },
     actions: {
         setToken(token: string) {
-            this.information_auth = token;
             const session = config.sessionStorage ? sessionStorage : localStorage;
-            if (!token) {
-                this.information_auth = '';
+            this.information_auth = token || '';
+            if (token) {
+                session.setItem(config.tokenField, token);
+            } else {
                 session.removeItem(config.tokenField);
             }
-            session.setItem(config.tokenField, token);
+        },
+        // 从本地缓存恢复 token（刷新页面后 store 状态为空）
+        restoreToken() {
+            if (this.information_auth) return;
+            const session = config.sessionStorage ? sessionStorage : localStorage;
+            const token = session.getItem(config.tokenField) || '';
+            if (token) {
+                this.information_auth = token;
+            }
+        },
+        // 清理登录态（token + 用户信息）
+        reset() {
+            this.setToken('');
+            this.userInfo = null;
         },
         async getInformation(force = false) {
+            this.restoreToken();
             // 已拿到用户信息时直接复用，避免每次路由跳转都请求 /auth/profile
             if (!force && this.userInfo) return;
+            if (!this.information_auth) return;
             try {
-                const res = await api.profile()
-                const session = config.sessionStorage ? sessionStorage : localStorage;
-                this.information_auth = res.data.id;
+                const res = await api.profile();
                 this.userInfo = res.data;
-                session.setItem(config.tokenField, res.data.id);
             } catch (error) {
-                this.setToken('');
-                this.userInfo = null;
-                throw error
+                this.reset();
+                throw error;
             }
-
+        },
+        async logout() {
+            try {
+                await api.logout();
+            } catch {
+                /* 接口异常时仍继续清理本地登录态 */
+            }
+            this.reset();
         },
         setRequests(requests: any) {
             this.requests.push(requests)

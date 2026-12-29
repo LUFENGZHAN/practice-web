@@ -48,6 +48,8 @@ const menus = computed(() => routerStore.getMenuSiderList());
 
 const iconName = (item: any): string => {
     const raw = String(item?.name || item?.key || '').toLowerCase();
+    if (raw.includes('online')) return 'online';
+    if (raw.includes('home')) return 'home';
     if (raw.includes('role')) return 'role';
     if (raw.includes('user')) return 'user';
     if (raw.includes('menu')) return 'menu';

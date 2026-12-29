@@ -1,26 +1,27 @@
 import axios, { AxiosRequestConfig } from 'axios'
 import type { App } from 'vue'
-import requestConfig from '@/config'
 import { encrypt, decrypt, debounce } from 'pu-utilsjs'
 import router from '@/router' 
 const options = {
-    tokenField: 'Authorization',
+    tokenHeader: 'Authorization',
+    tokenPrefix: 'Bearer ',
     defaultMessage: '接口调用错误，请重试',
     messageField: ['errorMsg', 'msg', 'message','error'],
     codeField: 'code',
     successCode: [0, 200],
     key: 'c6f8a0d1b7c247c9e6d92b349e1c8b58c47a1ab5f6a36fffbf4b39b7459ce61a',
 }
-const axiosCreate = axios.create({ baseURL: import.meta.env.VITE_BASE_API, timeout: 15000, withCredentials: true })
+// 使用 Token（Authorization 请求头）鉴权，不再依赖 Cookie
+const axiosCreate = axios.create({ baseURL: import.meta.env.VITE_BASE_API, timeout: 15000, withCredentials: false })
 
 axiosCreate.interceptors.request.use(
     config => {
+        // 从本地缓存恢复 token（刷新页面后 store 状态为空）
         if (!$store.piniaToken.information_auth) {
-            const session = requestConfig.sessionStorage ? sessionStorage : localStorage
-            $store.piniaToken.information_auth = session.getItem(requestConfig.tokenField) || ''
+            $store.piniaToken.restoreToken()
         }
         if ($store.piniaToken.information_auth && config.headers) {
-            config.headers[options.tokenField] = $store.piniaToken.information_auth
+            config.headers[options.tokenHeader] = `${options.tokenPrefix}${$store.piniaToken.information_auth}`
         }
         if (config.isFormData && !(config.data instanceof FormData)) {
             // 处理formdata
@@ -59,15 +60,22 @@ axiosCreate.interceptors.response.use(
         }
     },
     error => {
-        const data = error.response?.data || {};
-       const messageKey = options.messageField.find(key => data[key]);
-        
+        const response = error.response;
+        const data = response?.data || {};
+        const status = response?.status;
+        const messageKey = options.messageField.find(key => data[key]);
         const message = messageKey ? data[messageKey] : options.defaultMessage;
-        if (data[options.codeField] === 401) {
-            const session = requestConfig.sessionStorage ? sessionStorage : localStorage
-            session.clear()
-            $store.piniaToken.information_auth = ''
-            router.push('/login')
+
+        // 401：未登录 / token 过期 / 被踢下线，清理登录态并跳转登录页
+        if (status === 401 || data[options.codeField] === 401) {
+            $store.piniaToken.reset()
+            const currentRoute = router.currentRoute.value
+            if (currentRoute.name !== 'login') {
+                const query = currentRoute.fullPath && currentRoute.fullPath !== '/'
+                    ? { redirect: currentRoute.fullPath }
+                    : undefined
+                router.replace({ name: 'login', query }).catch(() => {})
+            }
         }
         // 显示消息
         requestMsg(message);

@@ -38,6 +38,14 @@ const routes: Array<RouteRecordRaw> = [
 				},
 				component: () => import('@/views/system/users/index.vue'),
 			},
+			{
+				path: 'online',
+				name: 'online',
+				meta: {
+					title: '在线会话',
+				},
+				component: () => import('@/views/system/online/index.vue'),
+			},
 		],
 	},
 ];
