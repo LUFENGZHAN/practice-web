@@ -52,8 +52,8 @@
                     <div class="file-thumb">
                         <el-image
                             v-if="isImage(item) && item.url"
-                            :src="resolveFileUrl(item.url)"
-                            :preview-src-list="[resolveFileUrl(item.url)]"
+                            :src="item.url"
+                            :preview-src-list="[item.url]"
                             fit="cover"
                             preview-teleported
                         />
@@ -91,10 +91,9 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import fileApi from '@/api/file';
-import { resolveFileUrl } from '@/utils/file';
 
 interface UploadRecord {
     uid: string;
@@ -167,18 +166,22 @@ const uploadRecord = async (record: UploadRecord) => {
     try {
         const res = await fileApi.upload(formData, {
             onUploadProgress: (event: any) => {
-                if (event?.total) {
-                    record.percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
+                // 计算总大小时优先用进度事件，取不到（如无法获取 Content-Length）时用文件大小兜底
+                const total = event?.total || record.size;
+                if (total) {
+                    record.percent = Math.min(99, Math.round((event.loaded / total) * 100));
                 }
             },
         });
         const data = res?.data || {};
+        // 后端直接返回完整访问地址（http://host:port/uploads/...），前端不再拼接服务地址
         record.url = data.url;
         record.name = data.name || record.name;
         record.size = data.size ?? record.size;
         record.contentType = data.contentType || record.contentType;
         record.percent = 100;
         record.status = 'success';
+        ElMessage.success(`「${record.name}」上传成功`);
     } catch (err) {
         record.status = 'error';
         record.error = resolveErrorMessage(err);
@@ -188,7 +191,8 @@ const uploadRecord = async (record: UploadRecord) => {
 /** el-upload 自定义上传：逐个文件调用 /files/upload 并在列表中展示进度与结果 */
 const handleUpload = async (options: any) => {
     const raw = options.file as File;
-    const record: UploadRecord = {
+    // 使用 reactive 包裹，后续在异步回调中修改进度/状态才能触发视图更新
+    const record = reactive<UploadRecord>({
         uid: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         name: raw.name,
         size: raw.size,
@@ -196,7 +200,7 @@ const handleUpload = async (options: any) => {
         status: 'uploading',
         percent: 0,
         file: raw,
-    };
+    });
     records.value.unshift(record);
     await uploadRecord(record);
     options.onSuccess?.({});
@@ -208,7 +212,8 @@ const retryUpload = async (item: UploadRecord) => {
 };
 
 const copyUrl = async (item: UploadRecord) => {
-    const url = resolveFileUrl(item.url);
+    const url = item.url || '';
+    if (!url) return;
     try {
         await navigator.clipboard.writeText(url);
         ElMessage.success('链接已复制');
@@ -232,12 +237,11 @@ const copyUrl = async (item: UploadRecord) => {
 };
 
 const openFile = (item: UploadRecord) => {
-    const url = resolveFileUrl(item.url);
-    if (url) window.open(url, '_blank', 'noopener');
+    if (item.url) window.open(item.url, '_blank', 'noopener');
 };
 
 const downloadFile = (item: UploadRecord) => {
-    const url = resolveFileUrl(item.url);
+    const url = item.url;
     if (!url) return;
     const link = document.createElement('a');
     link.href = url;

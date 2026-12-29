@@ -70,7 +70,6 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import auth from '@/api/auth';
 import { useToken } from '@/pinia/modules/pinia-token';
 import { useRouters } from '@/pinia/modules/pinia-router';
-import { resolveFileUrl } from '@/utils/file';
 import avatarImg from '@/assets/images/avatar.png';
 
 defineProps<{
@@ -100,7 +99,7 @@ const userRole = computed(
     () => tokenStore.userInfo?.roleName || tokenStore.userInfo?.role || '普通用户',
 );
 
-const avatarUrl = computed(() => resolveFileUrl(tokenStore.userInfo?.avatar) || avatarImg);
+const avatarUrl = computed(() => tokenStore.userInfo?.avatar || avatarImg);
 
 const breadcrumbs = computed<string[]>(() => {
     const matched = (routerStore.flatten as any[]).find((item) => item.path === route.path);

@@ -54,6 +54,13 @@ export default {
             data
         })
     },
+    /** 当前账号可见菜单树（按 sort 升序）：远程路由模式下用于对页面路由排序 */
+    menus() {
+        return window.request({
+            url: '/auth/menus',
+            method: 'get',
+        }, false)
+    },
     profile(data?: any) {
         return window.request({
             url: '/auth/profile',

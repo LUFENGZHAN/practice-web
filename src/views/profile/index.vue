@@ -81,7 +81,6 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import auth from '@/api/auth';
 import avatarImg from '@/assets/images/avatar.png';
 import { useToken } from '@/pinia/modules/pinia-token';
-import { resolveFileUrl } from '@/utils/file';
 
 interface SessionItem {
     tokenValue: string;
@@ -94,7 +93,7 @@ interface SessionItem {
 
 const tokenStore = useToken();
 const userInfo = computed(() => tokenStore.userInfo);
-const avatarUrl = computed(() => resolveFileUrl(userInfo.value?.avatar) || avatarImg);
+const avatarUrl = computed(() => userInfo.value?.avatar || avatarImg);
 
 const sessions = ref<SessionItem[]>([]);
 const loading = ref(false);

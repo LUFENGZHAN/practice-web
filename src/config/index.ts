@@ -8,7 +8,7 @@ export default {
 		version: pkg.version,
 	},
 	/** 是否使用远程路由 */
-	remote: false,
+	remote: true,
 	/**
 	 * 系统是否需要登录
 	 */
