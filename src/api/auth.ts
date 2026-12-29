@@ -20,7 +20,7 @@ export default {
             url: '/auth/qr/status',
             method: 'get',
             params: data
-        })
+        },false)
     },
     /** App 端扫码上报（需携带 App 已登录的 token）：Web 端状态变为 SCANNED */
     qrScan(data: { ticket: string }) {
@@ -28,7 +28,7 @@ export default {
             url: '/auth/qr/scan',
             method: 'post',
             data
-        })
+        },false)
     },
     /** App 端确认登录（需携带 App 已登录的 token） */
     qrConfirm(data: { ticket: string }) {
@@ -36,7 +36,7 @@ export default {
             url: '/auth/qr/confirm',
             method: 'post',
             data
-        })
+        },false)
     },
     /** App 端取消登录（需携带 App 已登录的 token）：本次扫码登录作废 */
     qrCancel(data: { ticket: string }) {
@@ -44,7 +44,7 @@ export default {
             url: '/auth/qr/cancel',
             method: 'post',
             data
-        })
+        },false)
     },
     /** 账号密码登录，返回 tokenName / tokenValue / expiresIn / user */
     login(data: { username: string; password: string }) {
