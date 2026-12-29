@@ -24,8 +24,8 @@
                 </span>
                 <transition name="brand-fade">
                     <div v-show="!collapsed" class="brand-text">
-                        <span class="brand-name">Practice Web</span>
-                        <span class="brand-sub">Admin Console</span>
+                        <span class="brand-name">{{ appInfo.name }}</span>
+                        <span class="brand-sub">{{ appInfo.subtitle }}</span>
                     </div>
                 </transition>
             </div>
@@ -35,7 +35,7 @@
             </div>
 
             <div class="sidebar-footer">
-                <span v-show="!collapsed" class="version">v1.0.0</span>
+                <span v-show="!collapsed" class="version">v{{ appInfo.version }}</span>
             </div>
         </aside>
 
@@ -80,7 +80,10 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import menuSider from './component/menusider.vue';
 import layoutHeader from './component/header.vue';
+import config from '@/config';
 import { useRouters } from '@/pinia/modules/pinia-router';
+
+const appInfo = config.app;
 
 interface TabItem {
     path: string;

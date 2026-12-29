@@ -122,7 +122,7 @@
                     </el-button>
                 </el-form>
 
-                <div class="card-footer">© {{ year }} Practice Web · 一个平台，多种可能</div>
+                <div class="card-footer">© {{ year }} {{ appInfo.name }} · 一个平台，多种可能</div>
             </section>
         </div>
     </div>
@@ -134,8 +134,11 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import auth from '@/api/auth';
+import config from '@/config';
 import { useToken } from '@/pinia/modules/pinia-token';
 import loginBg from '@/assets/images/login.jpeg';
+
+const appInfo = config.app;
 
 const REMEMBER_KEY = 'practice_web_remember_username';
 

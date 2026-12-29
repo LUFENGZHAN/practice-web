@@ -20,7 +20,7 @@ axiosCreate.interceptors.request.use(
             $store.piniaToken.information_auth = session.getItem(requestConfig.tokenField) || ''
         }
         if ($store.piniaToken.information_auth && config.headers) {
-            // config.headers[options.tokenField] = $store.piniaToken.information_auth
+            config.headers[options.tokenField] = $store.piniaToken.information_auth
         }
         if (config.isFormData && !(config.data instanceof FormData)) {
             // 处理formdata
