@@ -1,0 +1,91 @@
+<template>
+	<el-config-provider :theme-overrides="themeOverrides">
+		<div class="app-container">
+			<div class="loading" v-if="store.loading">
+				<div class="loader"></div>
+			</div>
+			<router-view />
+		</div>
+	</el-config-provider>
+</template>
+
+<script lang="ts" setup>
+import useStore from '@/pinia/modules/pinia-token';
+const store = useStore();
+
+const themeOverrides = {
+	common: {
+		primaryColor: '#00c8d4',
+		primaryColorHover: '#32b3d6',
+		textColorPressed: '#fff',
+	},
+	Button: {
+		textColorPressed: '#000',
+		primaryColor: '#000',
+		primaryColorHover: '#000',
+	},
+	Select: {
+		peers: {
+			InternalSelection: {
+				textColor: '#000',
+			},
+		},
+	},
+};
+</script>
+
+<style lang="less" scoped>
+.app-container {
+	position: relative;
+	height: 100%;
+	width: 100%;
+
+	.loading {
+		position: absolute;
+		z-index: 999;
+		top: 0;
+		left: 0;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		/*设置动画盒子的整体样式*/
+		width: 100vw;
+		/*设置整体大小*/
+		height: 100vh;
+		text-align: center;
+		/*设置对齐方式*/
+		color: #fff;
+		/*设置文字颜色*/
+		background: rgba(0, 0, 0, 0.3);
+	}
+
+	/* HTML: <div class="loader"></div> */
+	.loader {
+		width: 50px;
+		aspect-ratio: 1;
+		display: grid;
+		border: 4px solid #0000;
+		border-radius: 50%;
+		border-right-color: #25b09b;
+		animation: l15 1s infinite linear;
+	}
+	.loader::before,
+	.loader::after {
+		content: '';
+		grid-area: 1/1;
+		margin: 2px;
+		border: inherit;
+		border-radius: 50%;
+		animation: l15 2s infinite;
+	}
+	.loader::after {
+		margin: 8px;
+		animation-duration: 3s;
+	}
+	@keyframes l15 {
+		100% {
+			transform: rotate(1turn);
+		}
+	}
+}
+</style>
