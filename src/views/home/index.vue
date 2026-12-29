@@ -106,6 +106,10 @@ const ICON_MAP: Record<string, { tone: string; icon: string }> = {
         tone: 'tone-amber',
         icon: 'M5 7h14M5 12h14M5 17h9',
     },
+    files: {
+        tone: 'tone-teal',
+        icon: 'M12 16V5m0 0-4 4m4-4 4 4M5 19h14',
+    },
 };
 const DEFAULT_STYLE = {
     tone: 'tone-teal',

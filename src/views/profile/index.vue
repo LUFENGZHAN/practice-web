@@ -3,12 +3,22 @@
         <div class="page-head">
             <div>
                 <h2>个人中心</h2>
-                <p>查看账号资料与登录设备，新设备登录后旧设备会自动下线</p>
+                <p>查看账号资料与登录设备，PC、App 等多端可同时在线</p>
             </div>
         </div>
 
         <div class="account-card">
-            <img class="avatar" :src="avatarUrl" alt="用户头像" />
+            <div class="avatar-wrap">
+                <img class="avatar" :src="avatarUrl" alt="用户头像" />
+                <el-button size="small" :loading="avatarUploading" @click="triggerAvatarSelect">更换头像</el-button>
+                <input
+                    ref="avatarInputRef"
+                    class="avatar-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
+                    @change="handleAvatarChange"
+                />
+            </div>
             <div class="account-main">
                 <div class="account-name">
                     <span>{{ userInfo?.nickname || userInfo?.username || '管理员' }}</span>
@@ -32,11 +42,11 @@
             <div class="panel-head">
                 <div>
                     <h3>登录设备</h3>
-                    <span>当前账号仅保留最新一次登录，其他设备上的会话会自动下线</span>
+                    <span>同一账号可在 PC、App 等多端同时在线，可随时下线其他设备</span>
                 </div>
                 <el-button :loading="loading" @click="loadSessions">刷新列表</el-button>
             </div>
-            <el-table v-loading="loading" :data="sessions" stripe>
+            <el-table :data="sessions" stripe>
                 <el-table-column label="设备" min-width="220">
                     <template #default="{ row }">
                         <div class="device-cell">
@@ -57,7 +67,7 @@
                     </template>
                 </el-table-column>
                 <template #empty>
-                    <div class="empty-tip">暂无登录设备</div>
+                    <div class="empty-tip">{{ loading ? '加载中...' : '暂无登录设备' }}</div>
                 </template>
             </el-table>
             <div class="table-foot">共 {{ sessions.length }} 台登录设备</div>
@@ -71,6 +81,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import auth from '@/api/auth';
 import avatarImg from '@/assets/images/avatar.png';
 import { useToken } from '@/pinia/modules/pinia-token';
+import { resolveFileUrl } from '@/utils/file';
 
 interface SessionItem {
     tokenValue: string;
@@ -83,10 +94,47 @@ interface SessionItem {
 
 const tokenStore = useToken();
 const userInfo = computed(() => tokenStore.userInfo);
-const avatarUrl = computed(() => userInfo.value?.avatar || avatarImg);
+const avatarUrl = computed(() => resolveFileUrl(userInfo.value?.avatar) || avatarImg);
 
 const sessions = ref<SessionItem[]>([]);
 const loading = ref(false);
+
+const avatarUploading = ref(false);
+const avatarInputRef = ref<HTMLInputElement | null>(null);
+const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+
+const triggerAvatarSelect = () => {
+    if (avatarUploading.value) return;
+    avatarInputRef.value?.click();
+};
+
+const handleAvatarChange = async (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // 清空以便重复选择同一文件也能触发 change
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+        ElMessage.warning('请选择图片文件');
+        return;
+    }
+    if (file.size > MAX_AVATAR_SIZE) {
+        ElMessage.warning('头像图片不能超过 5MB');
+        return;
+    }
+    avatarUploading.value = true;
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        await auth.uploadAvatar(formData);
+        await tokenStore.getInformation(true);
+        ElMessage.success('头像已更新');
+    } catch {
+        /* 错误信息已由请求拦截器提示 */
+    } finally {
+        avatarUploading.value = false;
+    }
+};
 
 const loadSessions = async () => {
     loading.value = true;
@@ -163,6 +211,18 @@ onMounted(async () => {
     border: 1px solid #eef1f6;
     border-radius: 16px;
     box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
+
+    .avatar-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .avatar-input {
+        display: none;
+    }
 
     .avatar {
         width: 64px;
@@ -257,11 +317,13 @@ onMounted(async () => {
         height: 8px;
         flex-shrink: 0;
         border-radius: 50%;
-        background: #c0c6d4;
+        /* 列表中的会话均为在线设备：绿点表示在线；当前设备用青色光晕区分 */
+        background: #10b981;
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
 
         &.current {
             background: #00c8d4;
-            box-shadow: 0 0 0 3px rgba(0, 200, 212, 0.18);
+            box-shadow: 0 0 0 3px rgba(0, 200, 212, 0.2);
         }
     }
 

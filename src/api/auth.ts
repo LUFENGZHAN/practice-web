@@ -12,7 +12,7 @@ export default {
         return window.request({
             url: '/auth/qr/create',
             method: 'post',
-        })
+        },false)
     },
     /** Web 端轮询二维码状态：WAITING / SCANNED / CONFIRMED / CANCELED / EXPIRED，CONFIRMED 时携带 token 与 user */
     qrStatus(data: { ticket: string }) {
@@ -61,13 +61,21 @@ export default {
             params: data
         })
     },
+    /** 上传并更新当前登录用户头像（需登录）：data 为 FormData，字段名 file，仅支持图片且不超过 5MB */
+    uploadAvatar(data: FormData) {
+        return window.request({
+            url: '/auth/profile/avatar',
+            method: 'post',
+            data
+        })
+    },
     logout() {
         return window.request({
             url: '/auth/logout',
             method: 'post',
         })
     },
-    /** 心跳检测：token 被顶替/踢下线时返回 401，由请求拦截器统一退出登录 */
+    /** 心跳检测：token 被踢下线/过期时返回 401，由请求拦截器统一退出登录 */
     heartbeat() {
         return window.request({
             url: '/auth/heartbeat',

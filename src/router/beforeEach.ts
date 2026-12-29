@@ -2,6 +2,7 @@ import router from './index';
 import config from '@/config';
 import { setRouters, state } from './setRouters';
 import { recordQuickEntry } from '@/utils/quick-entry';
+import { connectKickSocket, disconnectKickSocket } from '@/utils/kick-socket';
 
 const toLogin = (next: any, to: any) => {
     const query = to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined;
@@ -17,6 +18,13 @@ router.beforeEach(async (to, _from, next) => {
         const is_login = config.loginRoute.includes(to.name as string || '');
         // 刷新页面后从本地缓存恢复 token
         $store.piniaToken.restoreToken();
+
+        // 已登录：保持强制下线 WebSocket 连接（同 token 幂等）；未登录进入登录页时断开残留连接
+        if ($store.piniaToken.information_auth) {
+            connectKickSocket();
+        } else if (to.name === 'login') {
+            disconnectKickSocket();
+        }
 
         // 回到登录页时重置路由状态，保证换账号登录后按新账号权限重新注册路由
         if (to.name === 'login') {

@@ -99,8 +99,8 @@ const router = useRouter();
 const routerStore = useRouters();
 const tokenStore = useToken();
 
-// 登录态心跳：后台单端在线，账号在其他设备重新登录/被下线后，心跳请求返回 401，
-// 由请求拦截器清理登录态并跳转登录页，确保旧设备能及时被退下线
+// 登录态心跳：被踢下线、管理员禁用/重置密码或会话失效后，心跳请求返回 401，
+// 由请求拦截器清理登录态并跳转登录页
 const HEARTBEAT_INTERVAL = 10_000;
 let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 let heartbeatPending = false;
