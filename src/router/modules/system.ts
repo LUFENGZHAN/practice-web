@@ -14,7 +14,8 @@ const routes: Array<RouteRecordRaw> = [
 				meta: {
 					title: '菜单管理',
                     keepAlive:true,
-                    permissions:['add','edit','delete']
+                    // 角色被授予「菜单管理」菜单（权限标识 system:menu）后才可见可访问
+                    permissions:['system:menu']
 
 				},
 				component: () => import('@/views/system/menus/index.vue'),
@@ -24,7 +25,7 @@ const routes: Array<RouteRecordRaw> = [
 				name: 'role',
 				meta: {
 					title: '角色管理',
-                    permissions:['add','edit','delete']
+                    permissions:['system:role']
 
 				},
 				component: () => import('@/views/system/roles/index.vue'),
@@ -34,17 +35,9 @@ const routes: Array<RouteRecordRaw> = [
 				name: 'user',
 				meta: {
 					title: '用户管理',
-                    permissions:['add','edit','delete']
+                    permissions:['system:user']
 				},
 				component: () => import('@/views/system/users/index.vue'),
-			},
-			{
-				path: 'online',
-				name: 'online',
-				meta: {
-					title: '在线会话',
-				},
-				component: () => import('@/views/system/online/index.vue'),
 			},
 		],
 	},

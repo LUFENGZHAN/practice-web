@@ -96,7 +96,7 @@ const userName = computed(
 );
 
 const userRole = computed(
-    () => tokenStore.userInfo?.roleName || tokenStore.userInfo?.role || '超级管理员',
+    () => tokenStore.userInfo?.roleName || tokenStore.userInfo?.role || '普通用户',
 );
 
 const breadcrumbs = computed<string[]>(() => {
@@ -129,7 +129,10 @@ const toggleFullscreen = () => {
 
 const handleCommand = async (command: string) => {
     if (command === 'profile') {
-        ElMessage.info('个人中心暂未开放');
+        // 个人中心入口：账号信息 + 登录设备（页面路由为 /profile）
+        if (route.name !== 'profile') {
+            router.push({ name: 'profile' });
+        }
         return;
     }
     if (command !== 'logout') return;

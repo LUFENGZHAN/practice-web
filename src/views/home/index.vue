@@ -22,9 +22,9 @@
 
         <section class="stat-grid">
             <div class="stat-card">
-                <span class="stat-label">在线会话</span>
+                <span class="stat-label">登录设备</span>
                 <span class="stat-value">{{ onlineCount ?? '--' }}</span>
-                <span class="stat-desc">当前账号在线的设备数量</span>
+                <span class="stat-desc">当前账号登录中的设备数量</span>
             </div>
             <div class="stat-card">
                 <span class="stat-label">账号状态</span>
@@ -34,16 +34,16 @@
             <div class="stat-card">
                 <span class="stat-label">快捷入口</span>
                 <span class="stat-value">{{ entries.length }}</span>
-                <span class="stat-desc">常用管理功能一步直达</span>
+                <span class="stat-desc">根据你的访问行为自动生成</span>
             </div>
         </section>
 
         <section class="panel">
             <div class="panel-head">
                 <h3>快捷入口</h3>
-                <span>常用功能，点击即可进入</span>
+                <span>按你常访问的功能自动排序，点击即可进入</span>
             </div>
-            <div class="entry-grid">
+            <div v-if="entries.length > 0" class="entry-grid">
                 <div v-for="entry in entries" :key="entry.path" class="entry-card" @click="router.push(entry.path)">
                     <span class="entry-icon" :class="entry.tone">
                         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -59,23 +59,67 @@
                     </svg>
                 </div>
             </div>
+            <div v-else class="entry-empty">
+                <span>还没有访问记录，去左侧菜单浏览页面后，常访问的功能会自动出现在这里</span>
+            </div>
         </section>
     </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onActivated, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import auth from '@/api/auth';
 import config from '@/config';
 import { useToken } from '@/pinia/modules/pinia-token';
+import { useRouters } from '@/pinia/modules/pinia-router';
+import { getQuickEntries } from '@/utils/quick-entry';
 
 const appInfo = config.app;
 
 const router = useRouter();
 const tokenStore = useToken();
+const routerStore = useRouters();
 
 const onlineCount = ref<number | null>(null);
+// 页面激活时刷新快捷入口（访问记录由 router.afterEach 写入）
+const visitTick = ref(0);
+const refreshEntries = () => {
+    visitTick.value += 1;
+};
+
+/** 按路由名称映射图标与配色，新增页面可在菜单管理中维护后在此补充 */
+const ICON_MAP: Record<string, { tone: string; icon: string }> = {
+    profile: {
+        tone: 'tone-teal',
+        icon: 'M4 5.5h16v13H4zM8 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM6 15.2c0-1.3 1-2.2 2-2.2s2 .9 2 2.2M12.5 9.5H17M12.5 13H17',
+    },
+    user: {
+        tone: 'tone-blue',
+        icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 7c0-3 3.1-5.2 7-5.2s7 2.2 7 5.2',
+    },
+    role: {
+        tone: 'tone-purple',
+        icon: 'M12 3.5 19 6v5.4c0 4.3-2.8 7.5-7 9.1-4.2-1.6-7-4.8-7-9.1V6l7-2.5Zm-2.8 8.3 2 2 3.8-4',
+    },
+    menu: {
+        tone: 'tone-amber',
+        icon: 'M5 7h14M5 12h14M5 17h9',
+    },
+};
+const DEFAULT_STYLE = {
+    tone: 'tone-teal',
+    icon: 'M5 5h14v14H5zM5 10h14M10 10v9',
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const formatTime = (ts: number) => {
+    const d = new Date(ts);
+    const now = new Date();
+    const sameDay = d.toDateString() === now.toDateString();
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return sameDay ? `今天 ${hm}` : `${d.getMonth() + 1}-${d.getDate()} ${hm}`;
+};
 
 const displayName = computed(
     () => tokenStore.userInfo?.nickname || tokenStore.userInfo?.username || '管理员',
@@ -96,44 +140,45 @@ const today = computed(() => {
     return `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 ${weekdays[now.getDay()]}`;
 });
 
-const entries = [
-    {
-        title: '在线会话',
-        desc: '查看登录设备，可踢出其他会话',
-        path: '/system/online',
-        tone: 'tone-teal',
-        icon: 'M3.5 4.5h17v11.5h-17zM9 20h6M12 16v4',
-    },
-    {
-        title: '用户管理',
-        desc: '维护后台账号与基础信息',
-        path: '/system/user',
-        tone: 'tone-blue',
-        icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 7c0-3 3.1-5.2 7-5.2s7 2.2 7 5.2',
-    },
-    {
-        title: '角色管理',
-        desc: '配置角色与权限分配',
-        path: '/system/role',
-        tone: 'tone-purple',
-        icon: 'M12 3.5 19 6v5.4c0 4.3-2.8 7.5-7 9.1-4.2-1.6-7-4.8-7-9.1V6l7-2.5Zm-2.8 8.3 2 2 3.8-4',
-    },
-    {
-        title: '菜单管理',
-        desc: '管理后台菜单与路由结构',
-        path: '/system/menu',
-        tone: 'tone-amber',
-        icon: 'M5 7h14M5 12h14M5 17h9',
-    },
-];
+// 快捷入口完全由当前账号的访问记录生成，并只保留当前账号有权访问的页面
+const entries = computed(() => {
+    visitTick.value; // 主动收集依赖，刷新访问记录后重新计算
+    const userId = tokenStore.userInfo?.id;
+    if (!userId) return [];
+    const accessible = new Map<string, any>();
+    (routerStore.flatten as any[]).forEach((item) => {
+        if (item?.path && !item.meta?.isFullPage) {
+            accessible.set(item.path, item);
+        }
+    });
+    return getQuickEntries(userId)
+        .filter((item) => accessible.has(item.path))
+        .map((item) => {
+            const route = accessible.get(item.path);
+            const name = String(route?.name || item.name);
+            const style = ICON_MAP[name] || DEFAULT_STYLE;
+            return {
+                path: item.path,
+                title: route?.meta?.title || item.title,
+                tone: style.tone,
+                icon: style.icon,
+                desc: `最近访问 ${formatTime(item.lastAt)} · 共 ${item.visits} 次`,
+            };
+        });
+});
 
 onMounted(async () => {
+    refreshEntries();
     try {
         const res = await auth.sessions();
         onlineCount.value = Array.isArray(res?.data) ? res.data.length : 0;
     } catch {
         /* 401 已由请求拦截器统一处理 */
     }
+});
+
+onActivated(() => {
+    refreshEntries();
 });
 </script>
 
@@ -260,6 +305,18 @@ onMounted(async () => {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 14px;
+}
+
+.entry-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+    font-size: 13px;
+    color: #a3a9b8;
+    background: #f8fafd;
+    border: 1px dashed #e2e7f0;
+    border-radius: 14px;
 }
 
 .entry-card {

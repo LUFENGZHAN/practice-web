@@ -1,6 +1,7 @@
 import router from './index';
 import config from '@/config';
 import { setRouters, state } from './setRouters';
+import { recordQuickEntry } from '@/utils/quick-entry';
 
 const toLogin = (next: any, to: any) => {
     const query = to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined;
@@ -16,6 +17,11 @@ router.beforeEach(async (to, _from, next) => {
         const is_login = config.loginRoute.includes(to.name as string || '');
         // 刷新页面后从本地缓存恢复 token
         $store.piniaToken.restoreToken();
+
+        // 回到登录页时重置路由状态，保证换账号登录后按新账号权限重新注册路由
+        if (to.name === 'login') {
+            state.First_login = true;
+        }
 
         if (config.needLogin && !is_login) {
             if (!$store.piniaToken.information_auth) {
@@ -51,4 +57,18 @@ router.beforeEach(async (to, _from, next) => {
         // 守卫异常时只回登录页（静态路由），避免重定向到未注册路由形成循环请求
         next({ name: 'login' });
     }
+});
+
+// 记录用户访问行为，用于工作台动态快捷入口（排除登录页、404、工作台本身与全屏页）
+router.afterEach((to) => {
+    const name = String(to.name || '');
+    if (!name || ['login', 'NotFound', 'home'].includes(name)) return;
+    if (to.meta?.isFullPage) return;
+    const userId = $store.piniaToken.userInfo?.id;
+    if (!userId) return;
+    recordQuickEntry(userId, {
+        path: to.path,
+        name,
+        title: to.meta?.title || name,
+    });
 });

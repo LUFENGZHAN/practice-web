@@ -76,12 +76,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import menuSider from './component/menusider.vue';
 import layoutHeader from './component/header.vue';
 import config from '@/config';
+import auth from '@/api/auth';
 import { useRouters } from '@/pinia/modules/pinia-router';
+import { useToken } from '@/pinia/modules/pinia-token';
 
 const appInfo = config.app;
 
@@ -95,6 +97,33 @@ const collapsed = ref(false);
 const route = useRoute();
 const router = useRouter();
 const routerStore = useRouters();
+const tokenStore = useToken();
+
+// 登录态心跳：后台单端在线，账号在其他设备重新登录/被下线后，心跳请求返回 401，
+// 由请求拦截器清理登录态并跳转登录页，确保旧设备能及时被退下线
+const HEARTBEAT_INTERVAL = 10_000;
+let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+let heartbeatPending = false;
+
+const heartbeat = async () => {
+    if (heartbeatPending || !tokenStore.information_auth) return;
+    heartbeatPending = true;
+    try {
+        await auth.heartbeat();
+    } catch {
+        /* 401 等错误已由请求拦截器统一处理 */
+    } finally {
+        heartbeatPending = false;
+    }
+};
+
+onMounted(() => {
+    heartbeatTimer = setInterval(heartbeat, HEARTBEAT_INTERVAL);
+});
+
+onBeforeUnmount(() => {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+});
 
 const tabs = computed<TabItem[]>(() => (routerStore.tab || []) as TabItem[]);
 
