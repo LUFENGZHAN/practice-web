@@ -7,15 +7,15 @@
 
         <div class="login-wrapper">
             <section class="login-hero">
-                <div class="hero-badge">ONE PLATFORM · MANY MODULES</div>
-                <h1 class="hero-title">一个平台<br /><span>连接无限可能</span></h1>
+                <div class="hero-badge">ALL IN ONE · 创作与互动平台</div>
+                <h1 class="hero-title">把想法搭成世界<br /><span>让互动自然发生</span></h1>
                 <p class="hero-desc">
-                    集 3D 场景编辑、实时通讯与多种应用模块于一体，从内容搭建到多端互动，一站式完成。
+                    从 3D 场景搭建到即时聊天，从后台配置到 App 端体验，常用能力集中在一个平台，随需组合、按需扩展。
                 </p>
                 <ul class="hero-points">
-                    <li>3D 场景编辑器，物品与场景自由摆放</li>
-                    <li>实时聊天与消息互动，沟通零距离</li>
-                    <li>模块化架构，更多玩法与功能持续扩展</li>
+                    <li><span class="point-label">3D 编辑器</span>拖拽摆放物品与场景，所见即所得</li>
+                    <li><span class="point-label">即时互动</span>聊天消息实时送达，沟通更自然</li>
+                    <li><span class="point-label">多端协同</span>后台配置与 App 端同步，随时接入新模块</li>
                 </ul>
 
                 <div class="hero-modules" aria-hidden="true">
@@ -53,7 +53,7 @@
             <section class="login-card">
                 <div class="card-header">
                     <h2>欢迎回来</h2>
-                    <p>登录你的账号，继续今天的工作</p>
+                    <p>登录你的账号，继续今天的创作与协作</p>
                 </div>
 
                 <el-form
@@ -122,7 +122,7 @@
                     </el-button>
                 </el-form>
 
-                <div class="card-footer">© {{ year }} Practice Web · 一站式多模块平台</div>
+                <div class="card-footer">© {{ year }} Practice Web · 一个平台，多种可能</div>
             </section>
         </div>
     </div>
@@ -339,10 +339,14 @@ const onForgot = () => {
 
         li {
             position: relative;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
             padding-left: 26px;
             margin-bottom: 14px;
             font-size: 14px;
-            color: rgba(255, 255, 255, 0.9);
+            color: rgba(255, 255, 255, 0.88);
 
             &::before {
                 content: '';
@@ -356,6 +360,19 @@ const onForgot = () => {
                 background: rgba(0, 200, 212, 0.25);
                 box-shadow: inset 0 0 0 4px rgba(0, 200, 212, 0.85);
             }
+        }
+
+        .point-label {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: #9df3fb;
+            background: rgba(0, 200, 212, 0.16);
+            border: 1px solid rgba(0, 200, 212, 0.35);
+            border-radius: 6px;
         }
     }
 
