@@ -21,6 +21,13 @@ export const useToken = defineStore('token', {
         loading(state) {
             return state.requests.length > 0;
         },
+        // 是否拥有指定权限标识；超级管理员的 * 拥有全部权限
+        hasPermission: (state) => {
+            return (permission: string) => {
+                const owned: string[] = Array.isArray(state.userInfo?.permissions) ? state.userInfo.permissions : [];
+                return owned.includes('*') || owned.includes(permission);
+            };
+        },
     },
     actions: {
         setToken(token: string) {

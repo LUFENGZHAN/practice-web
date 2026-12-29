@@ -14,7 +14,7 @@ export default {
             method: 'post',
         })
     },
-    /** Web 端轮询二维码状态：WAITING / CONFIRMED / EXPIRED，CONFIRMED 时携带 token 与 user */
+    /** Web 端轮询二维码状态：WAITING / SCANNED / CONFIRMED / CANCELED / EXPIRED，CONFIRMED 时携带 token 与 user */
     qrStatus(data: { ticket: string }) {
         return window.request({
             url: '/auth/qr/status',
@@ -22,10 +22,26 @@ export default {
             params: data
         })
     },
-    /** App 端扫码后确认登录（需携带 App 已登录的 token） */
+    /** App 端扫码上报（需携带 App 已登录的 token）：Web 端状态变为 SCANNED */
+    qrScan(data: { ticket: string }) {
+        return window.request({
+            url: '/auth/qr/scan',
+            method: 'post',
+            data
+        })
+    },
+    /** App 端确认登录（需携带 App 已登录的 token） */
     qrConfirm(data: { ticket: string }) {
         return window.request({
             url: '/auth/qr/confirm',
+            method: 'post',
+            data
+        })
+    },
+    /** App 端取消登录（需携带 App 已登录的 token）：本次扫码登录作废 */
+    qrCancel(data: { ticket: string }) {
+        return window.request({
+            url: '/auth/qr/cancel',
             method: 'post',
             data
         })

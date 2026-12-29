@@ -3,9 +3,9 @@
         <div class="page-head">
             <div>
                 <h2>角色管理</h2>
-                <p>配置角色及其菜单权限，用户绑定角色后即可访问对应菜单与接口</p>
+                <p>配置角色权限：勾选页面 = 可查看（查）；页面下的 增 / 改 / 删 可单独勾选</p>
             </div>
-            <el-button type="primary" @click="openCreate">新增角色</el-button>
+            <el-button v-if="can('system:role:add')" type="primary" @click="openCreate">新增角色</el-button>
         </div>
 
         <div class="table-wrap">
@@ -32,8 +32,8 @@
                 <el-table-column prop="createdAt" label="创建时间" min-width="170" />
                 <el-table-column label="操作" width="150" align="right">
                     <template #default="{ row }">
-                        <el-button link type="primary" @click="openEdit(row as RoleRow)">编辑</el-button>
-                        <el-button v-if="!isBuiltin(row.code)" link type="danger" @click="handleDelete(row as RoleRow)">删除</el-button>
+                        <el-button v-if="can('system:role:edit')" link type="primary" @click="openEdit(row as RoleRow)">编辑</el-button>
+                        <el-button v-if="!isBuiltin(row.code) && can('system:role:delete')" link type="danger" @click="handleDelete(row as RoleRow)">删除</el-button>
                     </template>
                 </el-table-column>
                 <template #empty>
@@ -81,12 +81,30 @@
                             ref="treeRef"
                             :data="menus"
                             show-checkbox
+                            check-strictly
                             node-key="id"
                             default-expand-all
-                            :props="{ label: 'title', children: 'children' }"
-                        />
+                            :props="{ label: 'title', children: 'children', class: treeNodeClass }"
+                            @check="handleTreeCheck"
+                        >
+                            <template #default="{ data }">
+                                <span>{{ data.title }}</span>
+                                <el-tag v-if="data.menuType === 'PAGE'" size="small" effect="plain" class="node-tag">查</el-tag>
+                                <el-tag
+                                    v-else-if="data.menuType === 'BUTTON'"
+                                    size="small"
+                                    type="success"
+                                    effect="light"
+                                    class="node-tag"
+                                >
+                                    {{ actionLabel(data as MenuNode) }}
+                                </el-tag>
+                                <span v-if="data.menuType === 'BUTTON' && data.permission" class="node-perm">{{ data.permission }}</span>
+                            </template>
+                        </el-tree>
                         <div v-if="!menusLoading && menus.length === 0" class="empty-tip">暂无可分配的菜单</div>
                     </div>
+                    <div class="form-tip">勾选页面 = 查（可进入页面查看）；增 / 改 / 删 可单独勾选；勾选操作会自动带上所属页面，取消页面会一并取消其操作</div>
                 </el-form-item>
             </el-form>
             <template #footer>
@@ -102,6 +120,7 @@ import { nextTick, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import systemApi from '@/api/system';
+import { useToken } from '@/pinia/modules/pinia-token';
 
 interface RoleRow {
     id: number;
@@ -115,9 +134,15 @@ interface RoleRow {
 
 interface MenuNode {
     id: number;
+    parentId: number | null;
+    menuType: 'DIR' | 'PAGE' | 'BUTTON';
     title: string;
+    permission: string | null;
     children: MenuNode[];
 }
+
+const tokenStore = useToken();
+const can = (permission: string) => tokenStore.hasPermission(permission);
 
 const loading = ref(false);
 const saving = ref(false);
@@ -176,16 +201,14 @@ const loadMenus = async () => {
     }
 };
 
-/** 从菜单树中收集被选中节点的叶子节点 ID（只勾选叶子即可，父级由树组件自动半选/全选） */
-const collectLeafIds = (list: MenuNode[], selected: Set<number>, out: number[] = []): number[] => {
+/** 收集菜单树中全部节点 ID，以及 id -> 节点 的映射 */
+const collectMenuMeta = (list: MenuNode[], ids: number[] = [], map: Record<number, MenuNode> = {}): { ids: number[]; map: Record<number, MenuNode> } => {
     list.forEach((node) => {
-        if (node.children?.length) {
-            collectLeafIds(node.children, selected, out);
-        } else if (selected.has(node.id)) {
-            out.push(node.id);
-        }
+        ids.push(node.id);
+        map[node.id] = node;
+        if (node.children?.length) collectMenuMeta(node.children, ids, map);
     });
-    return out;
+    return { ids, map };
 };
 
 const openCreate = async () => {
@@ -210,19 +233,44 @@ const openEdit = async (row: RoleRow) => {
     dialogVisible.value = true;
     await loadMenus();
     await nextTick();
-    // admin 拥有全部菜单，编辑时默认全选
+    // 树使用 check-strictly 精确控制每个节点，勾选页面/按钮均由 handleTreeCheck 联动
+    const { ids } = collectMenuMeta(menus.value);
+    const validIds = new Set(ids);
     if (row.code === 'admin') {
-        const allIds: number[] = [];
-        const walk = (list: MenuNode[]) => {
-            list.forEach((node) => {
-                allIds.push(node.id);
-                if (node.children?.length) walk(node.children);
-            });
-        };
-        walk(menus.value);
-        treeRef.value?.setCheckedKeys(collectLeafIds(menus.value, new Set(allIds)));
+        treeRef.value?.setCheckedKeys(ids);
     } else {
-        treeRef.value?.setCheckedKeys(collectLeafIds(menus.value, new Set(row.menuIds || [])));
+        treeRef.value?.setCheckedKeys((row.menuIds || []).filter((id) => validIds.has(id)));
+    }
+};
+
+/** 操作标签：按按钮权限后缀显示 增 / 改 / 删 */
+const actionLabel = (node: MenuNode) => {
+    const perm = node.permission || '';
+    if (perm.endsWith(':add')) return '增';
+    if (perm.endsWith(':edit')) return '改';
+    if (perm.endsWith(':delete')) return '删';
+    return '操作';
+};
+
+/** 目录节点无权限，隐藏其复选框 */
+const treeNodeClass = (data: MenuNode) => (data.menuType === 'DIR' ? 'dir-node' : '');
+
+/**
+ * 勾选联动（简单规则）：
+ * - 勾选页面 = 仅获得「查」，不自动勾选增/改/删；
+ * - 勾选操作（增/改/删）时自动带上所属页面；
+ * - 取消勾选页面时，一并取消该页面下的操作。
+ */
+const handleTreeCheck = (data: MenuNode, state: { checkedKeys: number[] }) => {
+    const checked = state.checkedKeys.includes(data.id);
+    if (data.menuType === 'BUTTON') {
+        if (checked && data.parentId != null) {
+            treeRef.value?.setChecked(data.parentId, true, false);
+        }
+        return;
+    }
+    if (data.menuType === 'PAGE' && !checked) {
+        (data.children || []).forEach((child) => treeRef.value?.setChecked(child.id, false, false));
     }
 };
 
@@ -231,9 +279,8 @@ const handleSave = async () => {
     const valid = await formRef.value.validate().catch(() => false);
     if (!valid) return;
 
-    const checked: number[] = treeRef.value?.getCheckedKeys() || [];
-    const halfChecked: number[] = treeRef.value?.getHalfCheckedKeys() || [];
-    const menuIds = Array.from(new Set([...checked, ...halfChecked]));
+    // check-strictly 模式下 getCheckedKeys 即全部被勾选节点，无需再取半选
+    const menuIds: number[] = treeRef.value?.getCheckedKeys() || [];
 
     saving.value = true;
     const payload = {
@@ -332,6 +379,26 @@ onMounted(() => {
     margin-left: 10px;
     font-size: 12px;
     color: #a3a9b8;
+}
+
+.menu-tree-box + .form-tip {
+    margin-left: 0;
+    line-height: 1.6;
+}
+
+.node-tag {
+    margin-left: 6px;
+}
+
+// 目录仅用于分组，不参与勾选
+:deep(.dir-node .el-checkbox) {
+    display: none;
+}
+
+.node-perm {
+    margin-left: 8px;
+    font-size: 12px;
+    color: #b0b6c4;
 }
 
 .menu-tree-box {

@@ -144,24 +144,35 @@
                     </el-form>
 
                     <div v-else class="qr-panel">
-                        <div class="qr-box" :class="{ 'is-dim': qrStatus === 'EXPIRED' || qrStatus === 'ERROR' || qrStatus === 'CONFIRMED' }">
+                        <div class="qr-box" :class="{ 'is-dim': qrStatus === 'EXPIRED' || qrStatus === 'ERROR' || qrStatus === 'CONFIRMED' || qrStatus === 'CANCELED' }">
                             <img v-if="qrImage" :src="qrImage" alt="登录二维码" class="qr-image" />
                             <div v-if="qrStatus === 'loading'" class="qr-cover">正在生成二维码…</div>
+                            <div v-else-if="qrStatus === 'SCANNED'" class="qr-cover is-scanned">
+                                <span class="cover-title">已扫描</span>
+                                <span class="cover-desc">请在 App 上点击「确认登录」</span>
+                            </div>
                             <div v-else-if="qrStatus === 'CONFIRMED'" class="qr-cover">
-                                <span>已确认登录</span>
+                                <span class="cover-title">已确认登录</span>
+                            </div>
+                            <div v-else-if="qrStatus === 'CANCELED'" class="qr-cover">
+                                <span class="cover-title">已取消登录</span>
+                                <span class="cover-desc">你在 App 上取消了本次登录</span>
+                                <el-button size="small" type="primary" @click="startQr">刷新二维码</el-button>
                             </div>
                             <div v-else-if="qrStatus === 'EXPIRED'" class="qr-cover">
-                                <span>二维码已过期</span>
+                                <span class="cover-title">二维码已过期</span>
                                 <el-button size="small" type="primary" @click="startQr">刷新二维码</el-button>
                             </div>
                             <div v-else-if="qrStatus === 'ERROR'" class="qr-cover">
-                                <span>二维码获取失败</span>
+                                <span class="cover-title">二维码获取失败</span>
                                 <el-button size="small" type="primary" @click="startQr">重新获取</el-button>
                             </div>
                         </div>
                         <p class="qr-tip">
                             <template v-if="qrStatus === 'WAITING'">请使用 App 扫描二维码，并在 App 端确认登录</template>
+                            <template v-else-if="qrStatus === 'SCANNED'">已扫描，请在手机上确认登录</template>
                             <template v-else-if="qrStatus === 'CONFIRMED'">已确认，正在登录…</template>
+                            <template v-else-if="qrStatus === 'CANCELED'">已取消登录，请点击刷新二维码后重试</template>
                             <template v-else-if="qrStatus === 'EXPIRED'">二维码有效期为 2 分钟，过期后请点击刷新</template>
                             <template v-else-if="qrStatus === 'ERROR'">网络异常或服务不可用，请稍后重试</template>
                             <template v-else>二维码生成中，请稍候…</template>
@@ -448,11 +459,12 @@ const handleRegister = async () => {
 
 // ---------------- 扫码登录 ----------------
 // 流程：create 拿 ticket 与二维码内容 -> 本地渲染二维码 -> 每 2 秒轮询 status；
-// App 登录后扫码调用 /auth/qr/confirm 确认，Web 端 status 返回 CONFIRMED 与登录 token
+// App 扫码上报 /qr/scan 后为 SCANNED（已扫描待确认），App 确认 /qr/confirm 后为 CONFIRMED（携带登录 token），
+// App 取消 /qr/cancel 后为 CANCELED；SCANNED 阶段继续轮询等待确认或取消
 const qrLoading = ref(false);
 const qrImage = ref('');
 const qrTicket = ref('');
-const qrStatus = ref<'loading' | 'WAITING' | 'CONFIRMED' | 'EXPIRED' | 'ERROR'>('loading');
+const qrStatus = ref<'loading' | 'WAITING' | 'SCANNED' | 'CONFIRMED' | 'CANCELED' | 'EXPIRED' | 'ERROR'>('loading');
 let qrPollTimer: ReturnType<typeof setInterval> | null = null;
 let qrExpireTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -468,7 +480,7 @@ const stopQrTimers = () => {
 };
 
 const pollQr = async () => {
-    if (!qrTicket.value || qrStatus.value !== 'WAITING') return;
+    if (!qrTicket.value || (qrStatus.value !== 'WAITING' && qrStatus.value !== 'SCANNED')) return;
     try {
         const res = await auth.qrStatus({ ticket: qrTicket.value });
         const data = res?.data || {};
@@ -481,6 +493,13 @@ const pollQr = async () => {
                 qrStatus.value = 'ERROR';
                 ElMessage.error(error?.message || '扫码登录失败，请重试');
             }
+        } else if (data.status === 'SCANNED') {
+            qrStatus.value = 'SCANNED';
+        } else if (data.status === 'WAITING') {
+            qrStatus.value = 'WAITING';
+        } else if (data.status === 'CANCELED') {
+            stopQrTimers();
+            qrStatus.value = 'CANCELED';
         } else if (data.status === 'EXPIRED') {
             stopQrTimers();
             qrStatus.value = 'EXPIRED';
@@ -509,7 +528,7 @@ const startQr = async () => {
         qrStatus.value = 'WAITING';
         const expiresIn = Number(data.expiresIn) > 0 ? Number(data.expiresIn) : 120;
         qrExpireTimer = setTimeout(() => {
-            if (qrStatus.value === 'WAITING') {
+            if (qrStatus.value === 'WAITING' || qrStatus.value === 'SCANNED') {
                 stopQrTimers();
                 qrStatus.value = 'EXPIRED';
             }
@@ -985,11 +1004,32 @@ const onForgot = () => {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 12px;
+            gap: 10px;
+            padding: 16px;
             font-size: 14px;
             color: #4b5563;
             background: rgba(255, 255, 255, 0.92);
             text-align: center;
+
+            .cover-title {
+                font-size: 16px;
+                font-weight: 600;
+                color: #1f2430;
+            }
+
+            .cover-desc {
+                font-size: 12px;
+                color: #8a90a2;
+                line-height: 1.5;
+            }
+
+            &.is-scanned {
+                background: rgba(255, 255, 255, 0.94);
+
+                .cover-title {
+                    color: #008e9b;
+                }
+            }
         }
 
         &.is-dim .qr-image {

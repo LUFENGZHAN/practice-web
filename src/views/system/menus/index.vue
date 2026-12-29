@@ -3,9 +3,9 @@
         <div class="page-head">
             <div>
                 <h2>菜单管理</h2>
-                <p>维护后台菜单、路由与权限标识；不填权限标识的页面所有登录用户均可访问</p>
+                <p>简化配置：用「是否页面」开关区分目录与页面；页面权限标识由访问路径自动生成，勾选增删改查即可授予操作权限</p>
             </div>
-            <el-button type="primary" @click="openCreate()">新增菜单</el-button>
+            <el-button v-if="can('system:menu:add')" type="primary" @click="openCreate()">新增菜单</el-button>
         </div>
 
         <div class="table-wrap">
@@ -17,18 +17,46 @@
                 :tree-props="{ children: 'children' }"
                 stripe
             >
-                <el-table-column prop="title" label="菜单名称" min-width="180" />
-                <el-table-column prop="name" label="路由名称" min-width="120" />
-                <el-table-column prop="path" label="访问路径" min-width="150" />
-                <el-table-column label="权限标识" min-width="140">
+                <el-table-column label="菜单名称" min-width="190">
+                    <template #default="{ row }">
+                        <span>{{ row.title }}</span>
+                        <el-tag v-if="row.menuType === 'DIR'" size="small" type="warning" effect="plain" class="type-tag">目录</el-tag>
+                        <el-tag v-else-if="row.menuType === 'BUTTON'" size="small" type="info" effect="plain" class="type-tag">操作</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="路由名称" min-width="120">
+                    <template #default="{ row }">
+                        <span v-if="row.menuType === 'BUTTON'">-</span>
+                        <span v-else>{{ row.name }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="访问路径" min-width="150">
+                    <template #default="{ row }">
+                        <span>{{ row.path || '-' }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="权限标识" min-width="150">
                     <template #default="{ row }">
                         <el-tag v-if="row.permission" size="small" effect="light">{{ row.permission }}</el-tag>
                         <span v-else class="muted">无需授权</span>
                     </template>
                 </el-table-column>
-                <el-table-column prop="icon" label="图标" width="100">
+                <el-table-column label="操作权限" min-width="160">
                     <template #default="{ row }">
-                        <span>{{ row.icon || '-' }}</span>
+                        <template v-if="row.menuType === 'PAGE'">
+                            <el-tag size="small" effect="plain">查</el-tag>
+                            <el-tag
+                                v-for="child in buttonChildren(row)"
+                                :key="child.id"
+                                size="small"
+                                type="success"
+                                effect="light"
+                                class="perm-tag"
+                            >
+                                {{ child.title }}
+                            </el-tag>
+                        </template>
+                        <span v-else class="muted">-</span>
                     </template>
                 </el-table-column>
                 <el-table-column prop="sort" label="排序" width="80" />
@@ -41,9 +69,19 @@
                 </el-table-column>
                 <el-table-column label="操作" width="220" align="right">
                     <template #default="{ row }">
-                        <el-button link type="primary" @click="openCreate(row as MenuNode)">新增子菜单</el-button>
-                        <el-button link type="primary" @click="openEdit(row as MenuNode)">编辑</el-button>
-                        <el-button link type="danger" @click="handleDelete(row as MenuNode)">删除</el-button>
+                        <span v-if="row.menuType === 'BUTTON'" class="muted">随页面维护</span>
+                        <template v-else>
+                            <el-button
+                                v-if="row.menuType === 'DIR' && can('system:menu:add')"
+                                link
+                                type="primary"
+                                @click="openCreate(row as MenuNode)"
+                            >
+                                新增子菜单
+                            </el-button>
+                            <el-button v-if="can('system:menu:edit')" link type="primary" @click="openEdit(row as MenuNode)">编辑</el-button>
+                            <el-button v-if="can('system:menu:delete')" link type="danger" @click="handleDelete(row as MenuNode)">删除</el-button>
+                        </template>
                     </template>
                 </el-table-column>
                 <template #empty>
@@ -55,11 +93,15 @@
         <el-dialog
             v-model="dialogVisible"
             :title="editingId ? '编辑菜单' : '新增菜单'"
-            width="540px"
+            width="560px"
             destroy-on-close
             :close-on-click-modal="false"
         >
             <el-form ref="formRef" :model="form" :rules="rules" label-width="96px">
+                <el-form-item label="是否页面">
+                    <el-switch v-model="form.isPage" active-text="页面" inactive-text="目录" />
+                    <span class="form-tip">{{ form.isPage ? '页面可访问并自动生成权限标识' : '目录仅用于分组，无需权限' }}</span>
+                </el-form-item>
                 <el-form-item label="上级菜单">
                     <el-tree-select
                         v-model="form.parentId"
@@ -78,10 +120,26 @@
                     <el-input v-model.trim="form.name" placeholder="与前端路由 name 对应，如：user" maxlength="64" />
                 </el-form-item>
                 <el-form-item label="访问路径" prop="path">
-                    <el-input v-model.trim="form.path" placeholder="如：/system/user" maxlength="255" />
+                    <el-input
+                        v-model.trim="form.path"
+                        :placeholder="form.isPage ? '如：/system/user' : '如：/system（可选）'"
+                        maxlength="255"
+                    />
                 </el-form-item>
-                <el-form-item label="权限标识">
-                    <el-input v-model.trim="form.permission" placeholder="如：system:user，留空表示无需授权" maxlength="128" />
+                <el-form-item v-if="form.isPage" label="权限标识">
+                    <div class="perm-preview">
+                        <el-tag v-if="permissionPreview" size="small" effect="light">{{ permissionPreview }}</el-tag>
+                        <span v-else class="muted">填写访问路径后自动生成</span>
+                        <span class="form-tip">无需手动填写</span>
+                    </div>
+                </el-form-item>
+                <el-form-item v-if="form.isPage" label="操作权限">
+                    <el-checkbox-group v-model="form.actions" class="action-group">
+                        <el-checkbox value="query" disabled>查（查看页面，默认包含）</el-checkbox>
+                        <el-checkbox value="add">增（新增，{{ permissionPreview }}:add）</el-checkbox>
+                        <el-checkbox value="edit">改（编辑，{{ permissionPreview }}:edit）</el-checkbox>
+                        <el-checkbox value="delete">删（删除，{{ permissionPreview }}:delete）</el-checkbox>
+                    </el-checkbox-group>
                 </el-form-item>
                 <el-form-item label="图标">
                     <el-input v-model.trim="form.icon" placeholder="图标标识，如：user" maxlength="64" />
@@ -106,10 +164,14 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import systemApi from '@/api/system';
+import { useToken } from '@/pinia/modules/pinia-token';
+
+type MenuType = 'DIR' | 'PAGE' | 'BUTTON';
 
 interface MenuNode {
     id: number;
     parentId: number | null;
+    menuType: MenuType;
     title: string;
     name: string;
     path: string | null;
@@ -126,6 +188,9 @@ interface TreeOption {
     children?: TreeOption[];
 }
 
+const tokenStore = useToken();
+const can = (permission: string) => tokenStore.hasPermission(permission);
+
 const loading = ref(false);
 const saving = ref(false);
 const menus = ref<MenuNode[]>([]);
@@ -140,18 +205,20 @@ const form = reactive<{
     name: string;
     path: string;
     icon: string;
-    permission: string;
     sort: number;
     status: number;
+    isPage: boolean;
+    actions: string[];
 }>({
     parentId: null,
     title: '',
     name: '',
     path: '',
     icon: '',
-    permission: '',
     sort: 0,
     status: 1,
+    isPage: true,
+    actions: ['query', 'add', 'edit', 'delete'],
 });
 
 const rules: FormRules = {
@@ -167,7 +234,9 @@ const rules: FormRules = {
     path: [
         {
             validator: (_rule, value, callback) => {
-                if (value && !value.startsWith('/')) {
+                if (form.isPage && !value) {
+                    callback(new Error('页面需填写访问路径，用于自动生成权限标识'));
+                } else if (value && !value.startsWith('/')) {
                     callback(new Error('访问路径需以 / 开头'));
                 } else {
                     callback();
@@ -178,11 +247,33 @@ const rules: FormRules = {
     ],
 };
 
-// 上级菜单选项（编辑时排除自身及其子孙，避免形成环）
+const permissionPreview = computed(() => {
+    const source = (form.path || form.name || '').trim();
+    if (!source) return '';
+    return source
+        .replace(/^\/+/, '')
+        .replace(/\/+$/, '')
+        .split('/')
+        .join(':')
+        .toLowerCase();
+});
+
+const buttonChildren = (row: MenuNode) => (row.children || []).filter((child) => child.menuType === 'BUTTON');
+
+const actionOfButton = (node: MenuNode): string | null => {
+    const name = node.name || '';
+    const perm = node.permission || '';
+    for (const action of ['add', 'edit', 'delete']) {
+        if (name.endsWith('_' + action) || perm.endsWith(':' + action)) return action;
+    }
+    return null;
+};
+
+// 上级菜单选项（不包含操作按钮；编辑时排除自身及其子孙，避免形成环）
 const parentOptions = computed<TreeOption[]>(() => {
     const build = (list: MenuNode[], excludeId: number | null): TreeOption[] =>
         list
-            .filter((item) => item.id !== excludeId)
+            .filter((item) => item.id !== excludeId && item.menuType !== 'BUTTON')
             .map((item) => {
                 const option: TreeOption = { value: item.id, label: item.title };
                 if (item.children?.length) {
@@ -214,24 +305,31 @@ const openCreate = (parent?: MenuNode) => {
         name: '',
         path: '',
         icon: '',
-        permission: '',
         sort: 0,
         status: 1,
+        isPage: true,
+        actions: ['query', 'add', 'edit', 'delete'],
     });
     dialogVisible.value = true;
 };
 
 const openEdit = (row: MenuNode) => {
     editingId.value = row.id;
+    const actions = ['query'];
+    buttonChildren(row).forEach((child) => {
+        const action = actionOfButton(child);
+        if (action && !actions.includes(action)) actions.push(action);
+    });
     Object.assign(form, {
         parentId: row.parentId ?? null,
         title: row.title,
         name: row.name,
         path: row.path || '',
         icon: row.icon || '',
-        permission: row.permission || '',
         sort: row.sort ?? 0,
         status: row.status ?? 1,
+        isPage: row.menuType !== 'DIR',
+        actions,
     });
     dialogVisible.value = true;
 };
@@ -248,9 +346,10 @@ const handleSave = async () => {
         name: form.name,
         path: form.path || null,
         icon: form.icon || null,
-        permission: form.permission || null,
         sort: form.sort ?? 0,
         status: form.status,
+        page: form.isPage,
+        actions: form.isPage ? form.actions.filter((action) => action !== 'query') : [],
     };
     try {
         if (editingId.value) {
@@ -336,6 +435,32 @@ onMounted(() => {
 .muted {
     font-size: 12px;
     color: #a3a9b8;
+}
+
+.type-tag {
+    margin-left: 6px;
+}
+
+.perm-tag {
+    margin-left: 6px;
+}
+
+.form-tip {
+    margin-left: 10px;
+    font-size: 12px;
+    color: #a3a9b8;
+}
+
+.perm-preview {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.action-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 .empty-tip {

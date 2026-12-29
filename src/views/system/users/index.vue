@@ -5,7 +5,7 @@
                 <h2>用户管理</h2>
                 <p>维护后台账号、分配角色与启用状态；禁用或重置密码后该账号会被立即踢下线</p>
             </div>
-            <el-button type="primary" @click="openCreate">新增用户</el-button>
+            <el-button v-if="can('system:user:add')" type="primary" @click="openCreate">新增用户</el-button>
         </div>
 
         <div class="table-wrap">
@@ -52,9 +52,16 @@
                 <el-table-column prop="createdAt" label="创建时间" min-width="170" />
                 <el-table-column label="操作" width="220" align="right">
                     <template #default="{ row }">
-                        <el-button link type="primary" @click="openEdit(row as UserRow)">编辑</el-button>
-                        <el-button link type="primary" @click="openResetPassword(row as UserRow)">重置密码</el-button>
-                        <el-button v-if="row.id !== currentUserId" link type="danger" @click="handleDelete(row as UserRow)">删除</el-button>
+                        <el-button v-if="can('system:user:edit')" link type="primary" @click="openEdit(row as UserRow)">编辑</el-button>
+                        <el-button v-if="can('system:user:edit')" link type="primary" @click="openResetPassword(row as UserRow)">重置密码</el-button>
+                        <el-button
+                            v-if="row.id !== currentUserId && can('system:user:delete')"
+                            link
+                            type="danger"
+                            @click="handleDelete(row as UserRow)"
+                        >
+                            删除
+                        </el-button>
                     </template>
                 </el-table-column>
                 <template #empty>
@@ -166,6 +173,7 @@ interface RoleOption {
 }
 
 const tokenStore = useToken();
+const can = (permission: string) => tokenStore.hasPermission(permission);
 const currentUserId = computed(() => tokenStore.userInfo?.id);
 
 const loading = ref(false);
