@@ -37,14 +37,14 @@
             <div class="panel-head">
                 <div>
                     <h3>登录设备</h3>
-                    <span>在线按实时连接判断，关闭页面后会自动转为离线；离线但仍未过期的设备可手动下线</span>
+                    <span>在线按实时连接判断，关闭页面后会自动转为未在线；仅在线设备可手动下线，其余保留为登录记录</span>
                 </div>
                 <el-button :loading="loading" @click="loadSessions">刷新列表</el-button>
             </div>
             <div v-for="group in sessionGroups" :key="group.key" class="device-group">
                 <div class="group-head">
                     <span class="group-title">{{ group.title }}</span>
-                    <span class="group-count">{{ group.items.length }} 台</span>
+                    <span class="group-count">{{ group.items.length }} {{ group.unit }}</span>
                 </div>
                 <el-table :data="group.items" stripe>
                     <el-table-column label="设备" min-width="220">
@@ -68,7 +68,7 @@
                                 :type="row.online ? 'success' : 'info'"
                                 effect="light"
                             >
-                                {{ row.online ? '在线' : '离线' }}
+                                {{ row.online ? '在线' : '未在线' }}
                             </el-tag>
                         </template>
                     </el-table-column>
@@ -77,7 +77,7 @@
                     <el-table-column label="操作" width="140" align="right">
                         <template #default="{ row }">
                             <el-button
-                                v-if="row.active && !row.current"
+                                v-if="row.online && !row.current"
                                 type="danger"
                                 link
                                 @click="handleKick(row as SessionItem)"
@@ -94,7 +94,7 @@
                 </el-table>
             </div>
             <div class="table-foot">
-                共 {{ sessions.length }} 台登录设备（在线 {{ onlineCount }} · 离线 {{ offlineCount }}）
+                共 {{ sessions.length }} 条登录记录（在线 {{ onlineCount }} 台 · 历史 {{ historyCount }} 条）
             </div>
         </div>
     </div>
@@ -125,19 +125,21 @@ const avatarUrl = computed(() => userInfo.value?.avatar || avatarImg);
 const sessions = ref<SessionItem[]>([]);
 const loading = ref(false);
 const onlineCount = computed(() => sessions.value.filter((item) => item.online).length);
-const offlineCount = computed(() => sessions.value.length - onlineCount.value);
+const historyCount = computed(() => sessions.value.length - onlineCount.value);
 const sessionGroups = computed(() => [
     {
         key: 'online',
         title: '在线设备',
+        unit: '台',
         items: sessions.value.filter((item) => item.online),
         empty: '暂无在线设备',
     },
     {
-        key: 'offline',
-        title: '离线设备',
+        key: 'history',
+        title: '登录记录',
+        unit: '条',
         items: sessions.value.filter((item) => !item.online),
-        empty: '暂无离线设备',
+        empty: '暂无登录记录',
     },
 ]);
 
