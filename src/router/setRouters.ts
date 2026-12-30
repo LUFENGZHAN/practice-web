@@ -64,6 +64,7 @@ export const filterByPermission = (routes: RouteRecordRaw[], owned: string[]): R
 interface RemoteMenuNode {
 	name?: string;
 	path?: string | null;
+	title?: string;
 	children?: RemoteMenuNode[];
 }
 
@@ -104,13 +105,62 @@ export const sortByRemoteMenus = (routes: RouteRecordRaw[], menus: RemoteMenuNod
 		});
 };
 
-/** 远程路由模式：拉取后端菜单树顺序，失败时回退本地顺序，不影响页面访问 */
-const sortByRemote = async (routes: RouteRecordRaw[], remote: boolean): Promise<RouteRecordRaw[]> => {
+/**
+ * 将后端菜单标题覆盖到本地路由 meta.title（按路由名称优先、其次按完整路径匹配），
+ * 仅替换标题，组件、权限、隐藏等本地路由配置保持不变
+ */
+export const applyRemoteTitles = (
+	routes: RouteRecordRaw[],
+	byName: Map<string, string>,
+	byPath: Map<string, string>,
+	parentPath = '',
+): RouteRecordRaw[] =>
+	routes.map((route) => {
+		const rawPath = String(route.path || '');
+		const fullPath = rawPath.startsWith('/')
+			? rawPath
+			: `${parentPath}/${rawPath}`.replace(/\/+/g, '/');
+		const name = String(route.name || '').trim();
+		const title = (name && byName.get(name)) || byPath.get(fullPath);
+		const copy: RouteRecordRaw = { ...route };
+		if (title) {
+			copy.meta = { ...(route.meta || {}), title };
+		}
+		if (route.children?.length) {
+			copy.children = applyRemoteTitles(route.children, byName, byPath, fullPath);
+		}
+		return copy;
+	});
+
+const collectRemoteTitles = (menus: RemoteMenuNode[]) => {
+	const byName = new Map<string, string>();
+	const byPath = new Map<string, string>();
+	const walk = (nodes: RemoteMenuNode[]) => {
+		nodes.forEach((node) => {
+			const title = String(node?.title || '').trim();
+			if (title) {
+				const name = String(node?.name || '').trim();
+				const path = String(node?.path || '').trim();
+				if (name && !byName.has(name)) byName.set(name, title);
+				if (path && !byPath.has(path)) byPath.set(path, title);
+			}
+			if (Array.isArray(node?.children) && node.children.length) walk(node.children);
+		});
+	};
+	walk(menus || []);
+	return { byName, byPath };
+};
+
+/** 远程路由模式：拉取后端菜单树并同步标题、调整顺序，失败时回退本地配置，不影响页面访问 */
+const applyRemote = async (routes: RouteRecordRaw[], remote: boolean): Promise<RouteRecordRaw[]> => {
 	if (!remote) return routes;
 	try {
 		const res: any = await api.menus();
-		const menus = Array.isArray(res?.data) ? res.data : [];
-		return menus.length ? sortByRemoteMenus(routes, menus) : routes;
+		const menus: RemoteMenuNode[] = Array.isArray(res?.data) ? res.data : [];
+		if (!menus.length) return routes;
+		const { byName, byPath } = collectRemoteTitles(menus);
+		const titled = applyRemoteTitles(routes, byName, byPath);
+		return sortByRemoteMenus(titled, menus);
 	} catch {
 		return routes;
 	}
@@ -122,8 +172,8 @@ export const setRouters = async (remote = false) => {
 	// 按当前用户权限过滤可访问路由（无权限的路由不会注册，直接访问会落到 404）
 	const owned: string[] = Array.isArray(tokenStore.userInfo?.permissions) ? tokenStore.userInfo.permissions : [];
 	const allowedRoutes = filterByPermission(asyncRoutes, owned);
-	// 开启远程路由时按后端菜单管理中的排序调整路由与左侧菜单顺序
-	const orderedRoutes = await sortByRemote(allowedRoutes, remote);
+	// 开启远程路由时同步后端菜单标题，并按菜单管理中的排序调整路由与左侧菜单顺序
+	const orderedRoutes = await applyRemote(allowedRoutes, remote);
 	// 先扁平化全部可访问路由（包含 meta.hidden 的页面，如个人中心）用于注册；
 	// 左侧菜单树再过滤掉 hidden 路由，保证隐藏页面可访问但不进入菜单
 	const ArrFlatten = flatten(orderedRoutes);

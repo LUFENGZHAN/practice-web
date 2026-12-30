@@ -1,12 +1,10 @@
 <template>
     <div class="system-page">
-        <div class="page-head">
-            <div>
-                <h2>用户管理</h2>
-                <p>维护后台账号、分配角色与启用状态；禁用或重置密码后该账号会被立即踢下线</p>
-            </div>
-            <el-button v-if="can('system:user:add')" type="primary" @click="openCreate">新增用户</el-button>
-        </div>
+        <PageHeader title="用户管理" description="维护后台账号、分配角色与启用状态；禁用或重置密码后该账号会被立即踢下线">
+            <template #actions>
+                <el-button v-if="can('system:user:add')" type="primary" @click="openCreate">新增用户</el-button>
+            </template>
+        </PageHeader>
 
         <div class="table-wrap">
             <div class="table-toolbar">
@@ -392,31 +390,6 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     gap: 18px;
-}
-
-.page-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 22px 24px;
-    background: #fff;
-    border: 1px solid #eef1f6;
-    border-radius: 16px;
-    box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
-
-    h2 {
-        margin: 0 0 6px;
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2430;
-    }
-
-    p {
-        margin: 0;
-        font-size: 13px;
-        color: #8a90a2;
-    }
 }
 
 .table-wrap {

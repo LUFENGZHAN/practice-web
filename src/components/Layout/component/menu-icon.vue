@@ -40,6 +40,25 @@
             />
             <path d="m9.2 11.8 2 2 3.8-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
         </template>
+        <template v-else-if="name === 'room'">
+            <rect x="4" y="5" width="16" height="14" rx="1.8" stroke="currentColor" stroke-width="1.7" />
+            <path d="M4 10h16M10 10v9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </template>
+        <template v-else-if="name === 'config'">
+            <path d="M5 6v12M12 4v16M19 8v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="5" cy="10" r="2" stroke="currentColor" stroke-width="1.7" />
+            <circle cx="12" cy="14" r="2" stroke="currentColor" stroke-width="1.7" />
+            <circle cx="19" cy="12" r="2" stroke="currentColor" stroke-width="1.7" />
+        </template>
+        <template v-else-if="name === 'cube'">
+            <path
+                d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9L12 3.5Z"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+            />
+            <path d="M4.8 7.6 12 11.7l7.2-4.1M12 11.7v8.5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+        </template>
         <template v-else>
             <path
                 d="M4 7a2 2 0 0 1 2-2h3.2l1.8 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"

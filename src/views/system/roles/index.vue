@@ -1,12 +1,13 @@
 <template>
     <div class="system-page">
-        <div class="page-head">
-            <div>
-                <h2>角色管理</h2>
-                <p>配置角色权限：勾选页面 = 可查看（查）；页面下的 增 / 改 / 删 可单独勾选</p>
-            </div>
-            <el-button v-if="can('system:role:add')" type="primary" @click="openCreate">新增角色</el-button>
-        </div>
+        <PageHeader
+            title="角色管理"
+            description="配置角色页面权限：勾选「查」可进入页面，增 / 改 / 删分别控制该页面的按钮显示与接口调用权限"
+        >
+            <template #actions>
+                <el-button v-if="can('system:role:add')" type="primary" @click="openCreate">新增角色</el-button>
+            </template>
+        </PageHeader>
 
         <div class="table-wrap">
             <el-table v-loading="loading" :data="roles" stripe>
@@ -45,7 +46,7 @@
         <el-dialog
             v-model="dialogVisible"
             :title="editingId ? '编辑角色' : '新增角色'"
-            width="580px"
+            width="620px"
             destroy-on-close
             :close-on-click-modal="false"
         >
@@ -75,36 +76,53 @@
                     />
                     <span v-if="editingId && isBuiltin(editingCode)" class="form-tip">内置角色不能停用</span>
                 </el-form-item>
-                <el-form-item label="菜单权限">
+                <el-form-item label="页面权限">
                     <div v-loading="menusLoading" class="menu-tree-box">
                         <el-tree
-                            ref="treeRef"
                             :data="menus"
-                            show-checkbox
-                            check-strictly
                             node-key="id"
                             default-expand-all
                             :props="{ label: 'title', children: 'children', class: treeNodeClass }"
-                            @check="handleTreeCheck"
                         >
                             <template #default="{ data }">
-                                <span>{{ data.title }}</span>
-                                <el-tag v-if="data.menuType === 'PAGE'" size="small" effect="plain" class="node-tag">查</el-tag>
-                                <el-tag
-                                    v-else-if="data.menuType === 'BUTTON'"
-                                    size="small"
-                                    type="success"
-                                    effect="light"
-                                    class="node-tag"
-                                >
-                                    {{ actionLabel(data as MenuNode) }}
-                                </el-tag>
-                                <span v-if="data.menuType === 'BUTTON' && data.permission" class="node-perm">{{ data.permission }}</span>
+                                <div class="perm-node" @click.stop>
+                                    <span class="perm-node-title">{{ data.title }}</span>
+                                    <el-tag
+                                        v-if="data.menuType === 'DIR'"
+                                        size="small"
+                                        type="warning"
+                                        effect="plain"
+                                        class="node-tag"
+                                    >
+                                        目录
+                                    </el-tag>
+                                    <span v-else-if="!data.permission" class="node-perm">无需授权</span>
+                                    <div v-else class="perm-checks">
+                                        <el-checkbox
+                                            :model-value="isQuery(data.id)"
+                                            :disabled="adminEditing"
+                                            @change="(val) => toggleQuery(data as MenuNode, !!val)"
+                                        >
+                                            查
+                                        </el-checkbox>
+                                        <el-checkbox
+                                            v-for="action in availableActions(data as MenuNode)"
+                                            :key="action.key"
+                                            :model-value="hasAction(data.id, action.key)"
+                                            :disabled="adminEditing || !isQuery(data.id)"
+                                            @change="(val) => toggleAction(data as MenuNode, action.key, !!val)"
+                                        >
+                                            {{ action.label }}
+                                        </el-checkbox>
+                                    </div>
+                                </div>
                             </template>
                         </el-tree>
                         <div v-if="!menusLoading && menus.length === 0" class="empty-tip">暂无可分配的菜单</div>
                     </div>
-                    <div class="form-tip">勾选页面 = 查（可进入页面查看）；增 / 改 / 删 可单独勾选；勾选操作会自动带上所属页面，取消页面会一并取消其操作</div>
+                    <div class="form-tip">
+                        {{ adminEditing ? '超级管理员默认拥有全部页面与操作权限' : '勾选「查」后页面可见可进入；增 / 改 / 删控制页面上的按钮显示，后端接口也会校验' }}
+                    </div>
                 </el-form-item>
             </el-form>
             <template #footer>
@@ -116,11 +134,16 @@
 </template>
 
 <script lang="ts" setup>
-import { nextTick, onMounted, reactive, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import systemApi from '@/api/system';
 import { useToken } from '@/pinia/modules/pinia-token';
+
+interface RoleMenuGrant {
+    menuId: string;
+    actions: string[];
+}
 
 interface RoleRow {
     id: string;
@@ -128,18 +151,30 @@ interface RoleRow {
     name: string;
     description: string | null;
     status: number;
-    menuIds: string[];
+    menus: RoleMenuGrant[];
     createdAt: string;
 }
 
 interface MenuNode {
     id: string;
     parentId: string | null;
-    menuType: 'DIR' | 'PAGE' | 'BUTTON';
+    menuType: 'DIR' | 'PAGE';
     title: string;
     permission: string | null;
+    permissions: string[];
     children: MenuNode[];
 }
+
+interface GrantState {
+    query: boolean;
+    actions: string[];
+}
+
+const ACTION_DEFS = [
+    { key: 'add', label: '增' },
+    { key: 'edit', label: '改' },
+    { key: 'delete', label: '删' },
+];
 
 const tokenStore = useToken();
 const can = (permission: string) => tokenStore.hasPermission(permission);
@@ -153,8 +188,9 @@ const menus = ref<MenuNode[]>([]);
 const dialogVisible = ref(false);
 const editingId = ref<string | null>(null);
 const editingCode = ref('');
+const adminEditing = ref(false);
 const formRef = ref<FormInstance>();
-const treeRef = ref<any>();
+const grants = ref<Record<string, GrantState>>({});
 
 const form = reactive({
     code: '',
@@ -201,24 +237,90 @@ const loadMenus = async () => {
     }
 };
 
-/** 收集菜单树中全部节点 ID，以及 id -> 节点 的映射 */
-const collectMenuMeta = (list: MenuNode[], ids: string[] = [], map: Record<string, MenuNode> = {}): { ids: string[]; map: Record<string, MenuNode> } => {
+const collectPages = (list: MenuNode[], result: MenuNode[] = []): MenuNode[] => {
     list.forEach((node) => {
-        ids.push(node.id);
-        map[node.id] = node;
-        if (node.children?.length) collectMenuMeta(node.children, ids, map);
+        if (node.menuType === 'PAGE') result.push(node);
+        if (node.children?.length) collectPages(node.children, result);
     });
-    return { ids, map };
+    return result;
+};
+
+/** 页面已配置的操作权限（增/改/删） */
+const availableActions = (node: MenuNode) => {
+    const base = node.permission || '';
+    if (!base) return [];
+    const perms: string[] = Array.isArray(node.permissions) ? node.permissions : [];
+    return ACTION_DEFS.filter((action) => perms.includes(`${base}:${action.key}`));
+};
+
+/** 目录无权限，弱化展示 */
+const treeNodeClass = (data: MenuNode) => (data.menuType === 'DIR' ? 'dir-node' : '');
+
+const isQuery = (menuId: string) => !!grants.value[menuId]?.query;
+
+const hasAction = (menuId: string, action: string) =>
+    !!grants.value[menuId]?.actions.includes(action);
+
+const toggleQuery = (menu: MenuNode, checked: boolean) => {
+    if (!checked) {
+        const next = { ...grants.value };
+        delete next[menu.id];
+        grants.value = next;
+        return;
+    }
+    grants.value = {
+        ...grants.value,
+        [menu.id]: { query: true, actions: grants.value[menu.id]?.actions || [] },
+    };
+};
+
+const toggleAction = (menu: MenuNode, action: string, checked: boolean) => {
+    const current = grants.value[menu.id] || { query: false, actions: [] };
+    const actions = checked
+        ? Array.from(new Set([...current.actions, action]))
+        : current.actions.filter((item) => item !== action);
+    const ordered = ACTION_DEFS.map((item) => item.key).filter((key) => actions.includes(key));
+    grants.value = {
+        ...grants.value,
+        [menu.id]: { query: true, actions: ordered },
+    };
+};
+
+const applyGrants = (row: RoleRow | null) => {
+    const next: Record<string, GrantState> = {};
+    const pageMap = new Map(collectPages(menus.value).map((node) => [node.id, node]));
+    if (row && row.code === 'admin') {
+        adminEditing.value = true;
+        pageMap.forEach((node) => {
+            if (!node.permission) return;
+            next[node.id] = {
+                query: true,
+                actions: availableActions(node).map((action) => action.key),
+            };
+        });
+    } else {
+        adminEditing.value = false;
+        (row?.menus || []).forEach((grant) => {
+            const node = pageMap.get(grant.menuId);
+            if (!node || !node.permission) return;
+            const allowed = availableActions(node).map((action) => action.key);
+            const actions = ACTION_DEFS.map((action) => action.key).filter(
+                (key) => allowed.includes(key) && (grant.actions || []).includes(key)
+            );
+            next[node.id] = { query: true, actions };
+        });
+    }
+    grants.value = next;
 };
 
 const openCreate = async () => {
     editingId.value = null;
     editingCode.value = '';
+    adminEditing.value = false;
+    grants.value = {};
     Object.assign(form, { code: '', name: '', description: '', status: 1 });
     dialogVisible.value = true;
     await loadMenus();
-    await nextTick();
-    treeRef.value?.setCheckedKeys([]);
 };
 
 const openEdit = async (row: RoleRow) => {
@@ -232,46 +334,7 @@ const openEdit = async (row: RoleRow) => {
     });
     dialogVisible.value = true;
     await loadMenus();
-    await nextTick();
-    // 树使用 check-strictly 精确控制每个节点，勾选页面/按钮均由 handleTreeCheck 联动
-    const { ids } = collectMenuMeta(menus.value);
-    const validIds = new Set(ids);
-    if (row.code === 'admin') {
-        treeRef.value?.setCheckedKeys(ids);
-    } else {
-        treeRef.value?.setCheckedKeys((row.menuIds || []).filter((id) => validIds.has(id)));
-    }
-};
-
-/** 操作标签：按按钮权限后缀显示 增 / 改 / 删 */
-const actionLabel = (node: MenuNode) => {
-    const perm = node.permission || '';
-    if (perm.endsWith(':add')) return '增';
-    if (perm.endsWith(':edit')) return '改';
-    if (perm.endsWith(':delete')) return '删';
-    return '操作';
-};
-
-/** 目录节点无权限，隐藏其复选框 */
-const treeNodeClass = (data: MenuNode) => (data.menuType === 'DIR' ? 'dir-node' : '');
-
-/**
- * 勾选联动（简单规则）：
- * - 勾选页面 = 仅获得「查」，不自动勾选增/改/删；
- * - 勾选操作（增/改/删）时自动带上所属页面；
- * - 取消勾选页面时，一并取消该页面下的操作。
- */
-const handleTreeCheck = (data: MenuNode, state: { checkedKeys: string[] }) => {
-    const checked = state.checkedKeys.includes(data.id);
-    if (data.menuType === 'BUTTON') {
-        if (checked && data.parentId != null) {
-            treeRef.value?.setChecked(data.parentId, true, false);
-        }
-        return;
-    }
-    if (data.menuType === 'PAGE' && !checked) {
-        (data.children || []).forEach((child) => treeRef.value?.setChecked(child.id, false, false));
-    }
+    applyGrants(row);
 };
 
 const handleSave = async () => {
@@ -279,8 +342,20 @@ const handleSave = async () => {
     const valid = await formRef.value.validate().catch(() => false);
     if (!valid) return;
 
-    // check-strictly 模式下 getCheckedKeys 即全部被勾选节点，无需再取半选
-    const menuIds: string[] = treeRef.value?.getCheckedKeys() || [];
+    const pageMap = new Map(collectPages(menus.value).map((node) => [node.id, node]));
+    const menuGrants: RoleMenuGrant[] = [];
+    Object.entries(grants.value).forEach(([menuId, state]) => {
+        if (!state.query) return;
+        const node = pageMap.get(menuId);
+        if (!node || !node.permission) return;
+        const allowed = availableActions(node).map((action) => action.key);
+        menuGrants.push({
+            menuId,
+            actions: ACTION_DEFS.map((action) => action.key).filter(
+                (key) => allowed.includes(key) && state.actions.includes(key)
+            ),
+        });
+    });
 
     saving.value = true;
     const payload = {
@@ -288,7 +363,7 @@ const handleSave = async () => {
         name: form.name,
         description: form.description || null,
         status: form.status,
-        menuIds,
+        menus: menuGrants,
     };
     try {
         if (editingId.value) {
@@ -338,31 +413,6 @@ onMounted(() => {
     gap: 18px;
 }
 
-.page-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 22px 24px;
-    background: #fff;
-    border: 1px solid #eef1f6;
-    border-radius: 16px;
-    box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
-
-    h2 {
-        margin: 0 0 6px;
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2430;
-    }
-
-    p {
-        margin: 0;
-        font-size: 13px;
-        color: #8a90a2;
-    }
-}
-
 .table-wrap {
     padding: 18px 20px 14px;
     background: #fff;
@@ -390,24 +440,55 @@ onMounted(() => {
     margin-left: 6px;
 }
 
-// 目录仅用于分组，不参与勾选
-:deep(.dir-node .el-checkbox) {
-    display: none;
-}
-
 .node-perm {
     margin-left: 8px;
     font-size: 12px;
     color: #b0b6c4;
 }
 
+.perm-node {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding-right: 8px;
+}
+
+.perm-node-title {
+    font-size: 13px;
+    color: #1f2430;
+}
+
+.perm-checks {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+
+    :deep(.el-checkbox) {
+        height: 24px;
+        margin-right: 10px;
+    }
+
+    :deep(.el-checkbox__label) {
+        padding-left: 4px;
+        font-size: 12px;
+    }
+}
+
 .menu-tree-box {
     width: 100%;
-    max-height: 260px;
+    max-height: 320px;
     padding: 8px 4px;
     overflow: auto;
     border: 1px solid #e3e7f0;
     border-radius: 10px;
+
+    :deep(.el-tree-node__content) {
+        height: auto;
+        min-height: 32px;
+    }
 }
 
 .empty-tip {

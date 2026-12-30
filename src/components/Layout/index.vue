@@ -43,7 +43,7 @@
             <layout-header :collapsed="collapsed" @toggle="collapsed = !collapsed" />
 
             <div v-if="tabs.length" class="tags-bar">
-                <div class="tags-scroll">
+                <div ref="tagsScrollRef" class="tags-scroll" @scroll="updateScrollState">
                     <div
                         v-for="tab in tabs"
                         :key="tab.path"
@@ -59,6 +59,41 @@
                             </svg>
                         </span>
                     </div>
+                </div>
+                <div v-if="tabs.length > 1" class="tags-actions">
+                    <button
+                        class="tags-action"
+                        type="button"
+                        title="向左查看更多标签"
+                        :disabled="!canScrollLeft"
+                        @click="scrollTags(-1)"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="m14.5 6.5-5.5 5.5 5.5 5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                    <button
+                        class="tags-action"
+                        type="button"
+                        title="向右查看更多标签"
+                        :disabled="!canScrollRight"
+                        @click="scrollTags(1)"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="m9.5 6.5 5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                    <button
+                        class="tags-action tags-clear"
+                        type="button"
+                        title="关闭其他标签，保留当前页面"
+                        @click="clearTabs"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>清空</span>
+                    </button>
                 </div>
             </div>
 
@@ -76,7 +111,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import menuSider from './component/menusider.vue';
 import layoutHeader from './component/header.vue';
@@ -119,13 +154,36 @@ const heartbeat = async () => {
 
 onMounted(() => {
     heartbeatTimer = setInterval(heartbeat, HEARTBEAT_INTERVAL);
+    window.addEventListener('resize', updateScrollState);
 });
 
 onBeforeUnmount(() => {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
+    window.removeEventListener('resize', updateScrollState);
 });
 
 const tabs = computed<TabItem[]>(() => (routerStore.tab || []) as TabItem[]);
+const tagsScrollRef = ref<HTMLDivElement | null>(null);
+const canScrollLeft = ref(false);
+const canScrollRight = ref(false);
+
+const updateScrollState = () => {
+    const el = tagsScrollRef.value;
+    if (!el) {
+        canScrollLeft.value = false;
+        canScrollRight.value = false;
+        return;
+    }
+    canScrollLeft.value = el.scrollLeft > 1;
+    canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+};
+
+const scrollTags = (direction: number) => {
+    const el = tagsScrollRef.value;
+    if (!el) return;
+    const distance = Math.max(180, Math.round(el.clientWidth * 0.6));
+    el.scrollBy({ left: distance * direction, behavior: 'smooth' });
+};
 
 const goHome = () => {
     router.push('/');
@@ -149,18 +207,48 @@ const closeTab = (path: string) => {
     }
 };
 
+const HOME_PATH = '/home';
+
+const clearTabs = () => {
+    if (tabs.value.length <= 1) return;
+    const active = tabs.value.find((tab) => tab.path === route.path);
+    if (active) {
+        routerStore.setTab([active]);
+        return;
+    }
+    const home = router.resolve(HOME_PATH);
+    const title = home.meta?.title || '工作台';
+    routerStore.setTab([{ path: HOME_PATH, title, name: String(home.name) }]);
+    if (route.path !== HOME_PATH) {
+        router.replace(HOME_PATH);
+    }
+};
+
+watch(
+    () => tabs.value.length,
+    async () => {
+        await nextTick();
+        updateScrollState();
+    },
+    { immediate: true },
+);
+
 watch(
     () => route.path,
-    () => {
-        if (!route.name || route.name === 'NotFound') return;
-        const title = route.meta?.title;
-        if (!title || route.meta?.hiddenInTag) return;
-        if (!tabs.value.some((tab) => tab.path === route.path)) {
-            routerStore.setTab([
-                ...tabs.value,
-                { path: route.path, title, name: String(route.name) },
-            ]);
+    async () => {
+        if (route.name && route.name !== 'NotFound') {
+            const title = route.meta?.title;
+            if (title && !route.meta?.hiddenInTag && !tabs.value.some((tab) => tab.path === route.path)) {
+                routerStore.setTab([
+                    ...tabs.value,
+                    { path: route.path, title, name: String(route.name) },
+                ]);
+            }
         }
+        await nextTick();
+        const active = tagsScrollRef.value?.querySelector<HTMLElement>('.tag-item.active');
+        active?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        updateScrollState();
     },
     { immediate: true },
 );
@@ -277,6 +365,9 @@ watch(
 }
 
 .tags-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     flex-shrink: 0;
     padding: 8px 16px;
     background: #fff;
@@ -286,11 +377,69 @@ watch(
         display: flex;
         align-items: center;
         gap: 8px;
+        flex: 1;
+        min-width: 0;
         overflow-x: auto;
+        scroll-behavior: smooth;
 
         &::-webkit-scrollbar {
             height: 0;
         }
+    }
+}
+
+.tags-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.tags-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 30px;
+    min-width: 30px;
+    padding: 0 8px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: #5b6475;
+    background: #fff;
+    border: 1px solid #dfe5ef;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+
+    svg {
+        width: 15px;
+        height: 15px;
+        stroke-width: 2.2;
+    }
+
+    &:hover:not(:disabled) {
+        color: #00a8b5;
+        border-color: #b8ecf1;
+        background: #f0fbfc;
+    }
+
+    &:disabled {
+        color: #b6bfd0;
+        background: #f7f9fc;
+        border-color: #edf0f6;
+        cursor: not-allowed;
+    }
+}
+
+.tags-clear {
+    padding: 0 10px;
+
+    &:hover:not(:disabled) {
+        color: #ef4444;
+        border-color: #fecaca;
+        background: #fef2f2;
     }
 }
 

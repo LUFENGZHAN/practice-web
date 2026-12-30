@@ -34,7 +34,6 @@
                 <span>共 {{ summary.total }} 个节点</span>
                 <span>目录 {{ summary.dirs }}</span>
                 <span>页面 {{ summary.pages }}</span>
-                <span>操作 {{ summary.buttons }}</span>
             </div>
         </div>
 
@@ -80,8 +79,11 @@ const summary = computed(() => {
     const walk = (list: any[]) => {
         list.forEach((node) => {
             if (!node || typeof node !== 'object') return;
+            if (node.menuType === 'BUTTON') {
+                buttons++;
+                return;
+            }
             if (node.menuType === 'DIR') dirs++;
-            else if (node.menuType === 'BUTTON') buttons++;
             else pages++;
             if (Array.isArray(node.children)) walk(node.children);
         });

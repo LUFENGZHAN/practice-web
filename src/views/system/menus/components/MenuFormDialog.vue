@@ -38,6 +38,8 @@
                         :filter-method="handlePageFilter"
                         filterable
                         clearable
+                        :fit-input-width="false"
+                        popper-class="page-select-popper"
                         placeholder="选择本地项目已注册的页面（显示标题 / 路径 / 路由名称）"
                         style="width: 100%"
                         @update:model-value="handlePagePick"
@@ -53,8 +55,10 @@
                             <div class="page-option">
                                 <div class="page-option-head">
                                     <span class="page-option-title">{{ page.title }}</span>
-                                    <el-tag v-if="page.hidden" size="small" type="info" effect="plain">隐藏</el-tag>
-                                    <el-tag v-if="page.used" size="small" type="warning" effect="plain">已被其他菜单使用</el-tag>
+                                    <span class="page-option-flags">
+                                        <el-tag v-if="page.hidden" size="small" type="info" effect="plain">隐藏</el-tag>
+                                        <el-tag v-if="page.used" size="small" type="warning" effect="plain">已被其他菜单使用</el-tag>
+                                    </span>
                                 </div>
                                 <div class="page-option-sub">
                                     <span class="page-option-path">{{ page.path }}</span>
@@ -180,23 +184,12 @@ const form = reactive<{
     actions: ['query', 'add', 'edit', 'delete'],
 });
 
-const buttonChildren = (row: MenuNode) => (row.children || []).filter((child) => child.menuType === 'BUTTON');
-
-const actionOfButton = (node: MenuNode): string | null => {
-    const name = node.name || '';
-    const perm = node.permission || '';
-    for (const action of ['add', 'edit', 'delete']) {
-        if (name.endsWith('_' + action) || perm.endsWith(':' + action)) return action;
-    }
-    return null;
-};
-
-// 上级菜单选项（不包含操作按钮；编辑时排除自身及其子孙，避免形成环）
+// 上级菜单选项（编辑时排除自身及其子孙，避免形成环）
 const parentOptions = computed<TreeOption[]>(() => {
     const excludeId = props.menu?.id ?? null;
     const build = (list: MenuNode[], exclude: string | null): TreeOption[] =>
         list
-            .filter((item) => item.id !== exclude && item.menuType !== 'BUTTON')
+            .filter((item) => item.id !== exclude)
             .map((item) => {
                 const option: TreeOption = { value: item.id, label: item.title };
                 if (item.children?.length) {
@@ -213,7 +206,6 @@ const usedNames = computed<Set<string>>(() => {
     const names = new Set<string>();
     const walk = (list: MenuNode[]) => {
         list.forEach((node) => {
-            if (node.menuType === 'BUTTON') return;
             if (node.id !== editingId.value) names.add(node.name);
             if (node.children?.length) walk(node.children);
         });
@@ -345,10 +337,13 @@ const initForm = () => {
     if (row) {
         editingId.value = row.id;
         const actions = ['query'];
-        buttonChildren(row).forEach((child) => {
-            const action = actionOfButton(child);
-            if (action && !actions.includes(action)) actions.push(action);
-        });
+        const perms: string[] = Array.isArray(row.permissions) ? row.permissions : [];
+        const base = row.permission || '';
+        for (const action of ['add', 'edit', 'delete']) {
+            if (perms.includes(`${base}:${action}`) || perms.some((perm) => perm.endsWith(':' + action))) {
+                actions.push(action);
+            }
+        }
         const matched = localPages.find((page) => page.name === row.name && page.path === (row.path || ''));
         autoTitle.value = matched?.title || '';
         titleTouched.value = !!row.title.trim() && row.title !== matched?.title;
@@ -396,6 +391,10 @@ const handleSave = async () => {
     if (!valid) return;
 
     saving.value = true;
+    const basePermission = permissionPreview.value;
+    const permissions = form.isPage && basePermission
+        ? [basePermission, ...form.actions.filter((action) => action !== 'query').map((action) => `${basePermission}:${action}`)]
+        : [];
     const payload = {
         parentId: form.parentId || null,
         title: form.title,
@@ -405,7 +404,7 @@ const handleSave = async () => {
         sort: form.sort ?? 0,
         status: form.status,
         page: form.isPage,
-        actions: form.isPage ? form.actions.filter((action) => action !== 'query') : [],
+        permissions,
     };
     try {
         if (editingId.value) {
@@ -452,26 +451,48 @@ const handleSave = async () => {
 .page-option {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 2px 0;
+    gap: 4px;
+    padding: 4px 0;
     line-height: 1.4;
+    min-width: 0;
 }
 
 .page-option-head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
 }
 
 .page-option-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
     font-size: 13px;
+    font-weight: 500;
     color: #1f2430;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.page-option-flags {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+
+    :deep(.el-tag) {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
 }
 
 .page-option-sub {
     display: flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
     font-size: 12px;
     color: #8a90a2;
 }
@@ -521,5 +542,22 @@ const handleSave = async () => {
     font-size: 12px;
     line-height: 1.5;
     color: #a3a9b8;
+}
+</style>
+
+<style lang="less">
+/* 下拉面板挂载在 body 下，需要全局样式放开选项高度以容纳两行内容 */
+.page-select-popper {
+    .el-select-dropdown__list {
+        padding: 4px 0;
+    }
+
+    .el-select-dropdown__item {
+        height: auto;
+        min-height: 52px;
+        padding: 6px 12px;
+        line-height: 1.4;
+        white-space: normal;
+    }
 }
 </style>

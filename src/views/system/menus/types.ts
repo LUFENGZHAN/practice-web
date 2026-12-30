@@ -9,6 +9,8 @@ export interface MenuNode {
     path: string | null;
     icon: string | null;
     permission: string | null;
+    /** 页面权限列表：查（基础权限）+ 增/改/删，如 system:user,system:user:add */
+    permissions: string[];
     sort: number;
     status: number;
     children: MenuNode[];

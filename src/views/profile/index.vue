@@ -1,11 +1,6 @@
 <template>
     <div class="profile-page">
-        <div class="page-head">
-            <div>
-                <h2>个人中心</h2>
-                <p>查看账号资料与登录设备，PC、App 等多端可同时在线</p>
-            </div>
-        </div>
+        <PageHeader title="个人中心" description="查看账号资料与登录设备，PC、App 等多端可同时在线" />
 
         <div class="account-card">
             <div class="avatar-wrap">
@@ -178,27 +173,6 @@ onMounted(async () => {
     display: flex;
     flex-direction: column;
     gap: 18px;
-}
-
-.page-head {
-    padding: 22px 24px;
-    background: #fff;
-    border: 1px solid #eef1f6;
-    border-radius: 16px;
-    box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
-
-    h2 {
-        margin: 0 0 6px;
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2430;
-    }
-
-    p {
-        margin: 0;
-        font-size: 13px;
-        color: #8a90a2;
-    }
 }
 
 .account-card {

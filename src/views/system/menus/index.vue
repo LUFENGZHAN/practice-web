@@ -1,16 +1,12 @@
 <template>
     <div class="system-page">
-        <div class="page-head">
-            <div>
-                <h2>菜单管理</h2>
-                <p>页面从已注册路由中选择，菜单层级可自由摆放；支持导出、导入同步菜单配置</p>
-            </div>
-            <div class="head-actions">
+        <PageHeader title="菜单管理" description="页面从已注册路由中选择，菜单层级可自由摆放；支持导出、导入同步菜单配置">
+            <template #actions>
                 <el-button v-if="canView" :loading="exporting" @click="handleExport">导出</el-button>
                 <el-button v-if="can('system:menu:add') || can('system:menu:edit')" @click="importVisible = true">导入</el-button>
                 <el-button v-if="can('system:menu:add')" type="primary" @click="openCreate()">新增菜单</el-button>
-            </div>
-        </div>
+            </template>
+        </PageHeader>
 
         <div class="table-wrap">
             <el-table
@@ -25,13 +21,11 @@
                     <template #default="{ row }">
                         <span>{{ row.title }}</span>
                         <el-tag v-if="row.menuType === 'DIR'" size="small" type="warning" effect="plain" class="type-tag">目录</el-tag>
-                        <el-tag v-else-if="row.menuType === 'BUTTON'" size="small" type="info" effect="plain" class="type-tag">操作</el-tag>
                     </template>
                 </el-table-column>
                 <el-table-column label="路由名称" min-width="120">
                     <template #default="{ row }">
-                        <span v-if="row.menuType === 'BUTTON'">-</span>
-                        <span v-else>{{ row.name }}</span>
+                        <span>{{ row.name }}</span>
                     </template>
                 </el-table-column>
                 <el-table-column label="访问路径" min-width="150">
@@ -47,17 +41,17 @@
                 </el-table-column>
                 <el-table-column label="操作权限" min-width="160">
                     <template #default="{ row }">
-                        <template v-if="row.menuType === 'PAGE'">
+                        <template v-if="row.menuType === 'PAGE' && row.permission">
                             <el-tag size="small" effect="plain">查</el-tag>
                             <el-tag
-                                v-for="child in buttonChildren(row as MenuNode)"
-                                :key="child.id"
+                                v-for="action in actionTags(row as MenuNode)"
+                                :key="action.key"
                                 size="small"
                                 type="success"
                                 effect="light"
                                 class="perm-tag"
                             >
-                                {{ child.title }}
+                                {{ action.label }}
                             </el-tag>
                         </template>
                         <span v-else class="muted">-</span>
@@ -73,19 +67,16 @@
                 </el-table-column>
                 <el-table-column label="操作" width="220" align="right">
                     <template #default="{ row }">
-                        <span v-if="row.menuType === 'BUTTON'" class="muted">随页面维护</span>
-                        <template v-else>
-                            <el-button
-                                v-if="row.menuType === 'DIR' && can('system:menu:add')"
-                                link
-                                type="primary"
-                                @click="openCreate(row as MenuNode)"
-                            >
-                                新增子菜单
-                            </el-button>
-                            <el-button v-if="can('system:menu:edit')" link type="primary" @click="openEdit(row as MenuNode)">编辑</el-button>
-                            <el-button v-if="can('system:menu:delete')" link type="danger" @click="handleDelete(row as MenuNode)">删除</el-button>
-                        </template>
+                        <el-button
+                            v-if="row.menuType === 'DIR' && can('system:menu:add')"
+                            link
+                            type="primary"
+                            @click="openCreate(row as MenuNode)"
+                        >
+                            新增子菜单
+                        </el-button>
+                        <el-button v-if="can('system:menu:edit')" link type="primary" @click="openEdit(row as MenuNode)">编辑</el-button>
+                        <el-button v-if="can('system:menu:delete')" link type="danger" @click="handleDelete(row as MenuNode)">删除</el-button>
                     </template>
                 </el-table-column>
                 <template #empty>
@@ -127,7 +118,16 @@ const formMenu = ref<MenuNode | null>(null);
 const formParentId = ref<string | null>(null);
 const importVisible = ref(false);
 
-const buttonChildren = (row: MenuNode) => (row.children || []).filter((child) => child.menuType === 'BUTTON');
+const actionTags = (row: MenuNode) => {
+    const base = row.permission || '';
+    if (!base) return [];
+    const perms: string[] = Array.isArray(row.permissions) ? row.permissions : [];
+    return [
+        { key: 'add', label: '新增' },
+        { key: 'edit', label: '编辑' },
+        { key: 'delete', label: '删除' },
+    ].filter((action) => perms.includes(`${base}:${action.key}`));
+};
 
 const loadMenus = async () => {
     loading.value = true;
@@ -208,38 +208,6 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     gap: 18px;
-}
-
-.page-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 22px 24px;
-    background: #fff;
-    border: 1px solid #eef1f6;
-    border-radius: 16px;
-    box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
-
-    h2 {
-        margin: 0 0 6px;
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2430;
-    }
-
-    p {
-        margin: 0;
-        font-size: 13px;
-        color: #8a90a2;
-    }
-}
-
-.head-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
 }
 
 .table-wrap {

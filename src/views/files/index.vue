@@ -1,12 +1,10 @@
 <template>
     <div class="files-page">
-        <div class="page-head">
-            <div>
-                <h2>文件上传</h2>
-                <p>支持图片与常见文档、压缩包上传，单个文件不超过 10MB</p>
-            </div>
-            <el-button v-if="records.length > 0" :disabled="uploadingCount > 0" @click="clearRecords">清空记录</el-button>
-        </div>
+        <PageHeader title="文件上传" description="支持图片与常见文档、压缩包上传，单个文件不超过 10MB">
+            <template #actions>
+                <el-button v-if="records.length > 0" :disabled="uploadingCount > 0" @click="clearRecords">清空记录</el-button>
+            </template>
+        </PageHeader>
 
         <div class="upload-card">
             <el-upload
@@ -264,30 +262,6 @@ const clearRecords = () => {
     display: flex;
     flex-direction: column;
     gap: 18px;
-}
-
-.page-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 22px 24px;
-    background: #fff;
-    border: 1px solid #eef1f6;
-    border-radius: 16px;
-    box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
-
-    h2 {
-        margin: 0 0 6px;
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2430;
-    }
-
-    p {
-        margin: 0;
-        font-size: 13px;
-        color: #8a90a2;
-    }
 }
 
 .upload-card {
