@@ -37,7 +37,7 @@
             <div class="panel-head">
                 <div>
                     <h3>登录设备</h3>
-                    <span>同一账号可在 PC、App 等多端同时在线；被下线或已退出的设备会保留在离线列表</span>
+                    <span>在线按实时连接判断，关闭页面后会自动转为离线；离线但仍未过期的设备可手动下线</span>
                 </div>
                 <el-button :loading="loading" @click="loadSessions">刷新列表</el-button>
             </div>
@@ -77,7 +77,7 @@
                     <el-table-column label="操作" width="140" align="right">
                         <template #default="{ row }">
                             <el-button
-                                v-if="row.online && !row.current"
+                                v-if="row.active && !row.current"
                                 type="danger"
                                 link
                                 @click="handleKick(row as SessionItem)"
@@ -115,6 +115,7 @@ interface SessionItem {
     loginAt: string;
     current: boolean;
     online: boolean;
+    active: boolean;
 }
 
 const tokenStore = useToken();
@@ -182,7 +183,11 @@ const loadSessions = async () => {
     try {
         const res = await auth.sessions();
         const list = (res?.data || []) as SessionItem[];
-        sessions.value = list.map((item) => ({ ...item, online: item.online !== false }));
+        sessions.value = list.map((item) => ({
+            ...item,
+            online: item.online === true,
+            active: item.active === true,
+        }));
     } catch {
         /* 401 等错误已由请求拦截器统一处理 */
     } finally {
@@ -204,8 +209,12 @@ const handleKick = async (row: SessionItem) => {
         await auth.kick({ tokenValue: row.tokenValue });
         ElMessage.success('已将该设备下线');
         await loadSessions();
-    } catch {
-        /* 错误信息已由响应拦截器提示 */
+    } catch (error: any) {
+        const status = error?.response?.status ?? error?.code;
+        // 会话可能刚在其他页面失效，刷新列表同步真实状态
+        if (status !== 401) {
+            await loadSessions();
+        }
     }
 };
 
