@@ -123,18 +123,18 @@ import systemApi from '@/api/system';
 import { useToken } from '@/pinia/modules/pinia-token';
 
 interface RoleRow {
-    id: number;
+    id: string;
     code: string;
     name: string;
     description: string | null;
     status: number;
-    menuIds: number[];
+    menuIds: string[];
     createdAt: string;
 }
 
 interface MenuNode {
-    id: number;
-    parentId: number | null;
+    id: string;
+    parentId: string | null;
     menuType: 'DIR' | 'PAGE' | 'BUTTON';
     title: string;
     permission: string | null;
@@ -151,7 +151,7 @@ const roles = ref<RoleRow[]>([]);
 const menus = ref<MenuNode[]>([]);
 
 const dialogVisible = ref(false);
-const editingId = ref<number | null>(null);
+const editingId = ref<string | null>(null);
 const editingCode = ref('');
 const formRef = ref<FormInstance>();
 const treeRef = ref<any>();
@@ -202,7 +202,7 @@ const loadMenus = async () => {
 };
 
 /** 收集菜单树中全部节点 ID，以及 id -> 节点 的映射 */
-const collectMenuMeta = (list: MenuNode[], ids: number[] = [], map: Record<number, MenuNode> = {}): { ids: number[]; map: Record<number, MenuNode> } => {
+const collectMenuMeta = (list: MenuNode[], ids: string[] = [], map: Record<string, MenuNode> = {}): { ids: string[]; map: Record<string, MenuNode> } => {
     list.forEach((node) => {
         ids.push(node.id);
         map[node.id] = node;
@@ -261,7 +261,7 @@ const treeNodeClass = (data: MenuNode) => (data.menuType === 'DIR' ? 'dir-node' 
  * - 勾选操作（增/改/删）时自动带上所属页面；
  * - 取消勾选页面时，一并取消该页面下的操作。
  */
-const handleTreeCheck = (data: MenuNode, state: { checkedKeys: number[] }) => {
+const handleTreeCheck = (data: MenuNode, state: { checkedKeys: string[] }) => {
     const checked = state.checkedKeys.includes(data.id);
     if (data.menuType === 'BUTTON') {
         if (checked && data.parentId != null) {
@@ -280,7 +280,7 @@ const handleSave = async () => {
     if (!valid) return;
 
     // check-strictly 模式下 getCheckedKeys 即全部被勾选节点，无需再取半选
-    const menuIds: number[] = treeRef.value?.getCheckedKeys() || [];
+    const menuIds: string[] = treeRef.value?.getCheckedKeys() || [];
 
     saving.value = true;
     const payload = {

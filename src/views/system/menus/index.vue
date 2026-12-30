@@ -3,9 +3,13 @@
         <div class="page-head">
             <div>
                 <h2>菜单管理</h2>
-                <p>简化配置：用「是否页面」开关区分目录与页面；页面权限标识由访问路径自动生成，勾选增删改查即可授予操作权限</p>
+                <p>页面从已注册路由中选择，菜单层级可自由摆放；支持导出、导入同步菜单配置</p>
             </div>
-            <el-button v-if="can('system:menu:add')" type="primary" @click="openCreate()">新增菜单</el-button>
+            <div class="head-actions">
+                <el-button v-if="canView" :loading="exporting" @click="handleExport">导出</el-button>
+                <el-button v-if="can('system:menu:add') || can('system:menu:edit')" @click="importVisible = true">导入</el-button>
+                <el-button v-if="can('system:menu:add')" type="primary" @click="openCreate()">新增菜单</el-button>
+            </div>
         </div>
 
         <div class="table-wrap">
@@ -46,7 +50,7 @@
                         <template v-if="row.menuType === 'PAGE'">
                             <el-tag size="small" effect="plain">查</el-tag>
                             <el-tag
-                                v-for="child in buttonChildren(row)"
+                                v-for="child in buttonChildren(row as MenuNode)"
                                 :key="child.id"
                                 size="small"
                                 type="success"
@@ -90,200 +94,40 @@
             </el-table>
         </div>
 
-        <el-dialog
-            v-model="dialogVisible"
-            :title="editingId ? '编辑菜单' : '新增菜单'"
-            width="560px"
-            destroy-on-close
-            :close-on-click-modal="false"
-        >
-            <el-form ref="formRef" :model="form" :rules="rules" label-width="96px">
-                <el-form-item label="是否页面">
-                    <el-switch v-model="form.isPage" active-text="页面" inactive-text="目录" />
-                    <span class="form-tip">{{ form.isPage ? '页面可访问并自动生成权限标识' : '目录仅用于分组，无需权限' }}</span>
-                </el-form-item>
-                <el-form-item label="上级菜单">
-                    <el-tree-select
-                        v-model="form.parentId"
-                        :data="parentOptions"
-                        check-strictly
-                        clearable
-                        :render-after-expand="false"
-                        placeholder="不选则为顶级菜单"
-                        style="width: 100%"
-                    />
-                </el-form-item>
-                <el-form-item label="菜单名称" prop="title">
-                    <el-input v-model.trim="form.title" placeholder="如：用户管理" maxlength="64" />
-                </el-form-item>
-                <el-form-item label="路由名称" prop="name">
-                    <el-input v-model.trim="form.name" placeholder="与前端路由 name 对应，如：user" maxlength="64" />
-                </el-form-item>
-                <el-form-item label="访问路径" prop="path">
-                    <el-input
-                        v-model.trim="form.path"
-                        :placeholder="form.isPage ? '如：/system/user' : '如：/system（可选）'"
-                        maxlength="255"
-                    />
-                </el-form-item>
-                <el-form-item v-if="form.isPage" label="权限标识">
-                    <div class="perm-preview">
-                        <el-tag v-if="permissionPreview" size="small" effect="light">{{ permissionPreview }}</el-tag>
-                        <span v-else class="muted">填写访问路径后自动生成</span>
-                        <span class="form-tip">无需手动填写</span>
-                    </div>
-                </el-form-item>
-                <el-form-item v-if="form.isPage" label="操作权限">
-                    <el-checkbox-group v-model="form.actions" class="action-group">
-                        <el-checkbox value="query" disabled>查（查看页面，默认包含）</el-checkbox>
-                        <el-checkbox value="add">增（新增，{{ permissionPreview }}:add）</el-checkbox>
-                        <el-checkbox value="edit">改（编辑，{{ permissionPreview }}:edit）</el-checkbox>
-                        <el-checkbox value="delete">删（删除，{{ permissionPreview }}:delete）</el-checkbox>
-                    </el-checkbox-group>
-                </el-form-item>
-                <el-form-item label="图标">
-                    <el-input v-model.trim="form.icon" placeholder="图标标识，如：user" maxlength="64" />
-                </el-form-item>
-                <el-form-item label="排序">
-                    <el-input-number v-model="form.sort" :min="0" :max="9999" controls-position="right" />
-                </el-form-item>
-                <el-form-item label="状态">
-                    <el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用" />
-                </el-form-item>
-            </el-form>
-            <template #footer>
-                <el-button @click="dialogVisible = false">取消</el-button>
-                <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
-            </template>
-        </el-dialog>
+        <MenuFormDialog
+            v-model="formVisible"
+            :menu="formMenu"
+            :default-parent-id="formParentId"
+            :menus="menus"
+            @saved="loadMenus"
+        />
+        <MenuImportDialog v-model="importVisible" @imported="loadMenus" />
     </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import type { FormInstance, FormRules } from 'element-plus';
 import systemApi from '@/api/system';
 import { useToken } from '@/pinia/modules/pinia-token';
-
-type MenuType = 'DIR' | 'PAGE' | 'BUTTON';
-
-interface MenuNode {
-    id: number;
-    parentId: number | null;
-    menuType: MenuType;
-    title: string;
-    name: string;
-    path: string | null;
-    icon: string | null;
-    permission: string | null;
-    sort: number;
-    status: number;
-    children: MenuNode[];
-}
-
-interface TreeOption {
-    value: number;
-    label: string;
-    children?: TreeOption[];
-}
+import MenuFormDialog from './components/MenuFormDialog.vue';
+import MenuImportDialog from './components/MenuImportDialog.vue';
+import type { MenuNode } from './types';
 
 const tokenStore = useToken();
 const can = (permission: string) => tokenStore.hasPermission(permission);
+const canView = computed(() => can('system:menu') || can('system:role'));
 
 const loading = ref(false);
-const saving = ref(false);
+const exporting = ref(false);
 const menus = ref<MenuNode[]>([]);
 
-const dialogVisible = ref(false);
-const editingId = ref<number | null>(null);
-const formRef = ref<FormInstance>();
-
-const form = reactive<{
-    parentId: number | null;
-    title: string;
-    name: string;
-    path: string;
-    icon: string;
-    sort: number;
-    status: number;
-    isPage: boolean;
-    actions: string[];
-}>({
-    parentId: null,
-    title: '',
-    name: '',
-    path: '',
-    icon: '',
-    sort: 0,
-    status: 1,
-    isPage: true,
-    actions: ['query', 'add', 'edit', 'delete'],
-});
-
-const rules: FormRules = {
-    title: [{ required: true, message: '请输入菜单名称', trigger: 'blur' }],
-    name: [
-        { required: true, message: '请输入路由名称', trigger: 'blur' },
-        {
-            pattern: /^[a-zA-Z][a-zA-Z0-9_-]{1,63}$/,
-            message: '2-64 位字母开头，可包含字母、数字、下划线、横线',
-            trigger: 'blur',
-        },
-    ],
-    path: [
-        {
-            validator: (_rule, value, callback) => {
-                if (form.isPage && !value) {
-                    callback(new Error('页面需填写访问路径，用于自动生成权限标识'));
-                } else if (value && !value.startsWith('/')) {
-                    callback(new Error('访问路径需以 / 开头'));
-                } else {
-                    callback();
-                }
-            },
-            trigger: 'blur',
-        },
-    ],
-};
-
-const permissionPreview = computed(() => {
-    const source = (form.path || form.name || '').trim();
-    if (!source) return '';
-    return source
-        .replace(/^\/+/, '')
-        .replace(/\/+$/, '')
-        .split('/')
-        .join(':')
-        .toLowerCase();
-});
+const formVisible = ref(false);
+const formMenu = ref<MenuNode | null>(null);
+const formParentId = ref<string | null>(null);
+const importVisible = ref(false);
 
 const buttonChildren = (row: MenuNode) => (row.children || []).filter((child) => child.menuType === 'BUTTON');
-
-const actionOfButton = (node: MenuNode): string | null => {
-    const name = node.name || '';
-    const perm = node.permission || '';
-    for (const action of ['add', 'edit', 'delete']) {
-        if (name.endsWith('_' + action) || perm.endsWith(':' + action)) return action;
-    }
-    return null;
-};
-
-// 上级菜单选项（不包含操作按钮；编辑时排除自身及其子孙，避免形成环）
-const parentOptions = computed<TreeOption[]>(() => {
-    const build = (list: MenuNode[], excludeId: number | null): TreeOption[] =>
-        list
-            .filter((item) => item.id !== excludeId && item.menuType !== 'BUTTON')
-            .map((item) => {
-                const option: TreeOption = { value: item.id, label: item.title };
-                if (item.children?.length) {
-                    const children = build(item.children, excludeId);
-                    if (children.length) option.children = children;
-                }
-                return option;
-            });
-    return build(menus.value, editingId.value);
-});
 
 const loadMenus = async () => {
     loading.value = true;
@@ -298,73 +142,40 @@ const loadMenus = async () => {
 };
 
 const openCreate = (parent?: MenuNode) => {
-    editingId.value = null;
-    Object.assign(form, {
-        parentId: parent?.id ?? null,
-        title: '',
-        name: '',
-        path: '',
-        icon: '',
-        sort: 0,
-        status: 1,
-        isPage: true,
-        actions: ['query', 'add', 'edit', 'delete'],
-    });
-    dialogVisible.value = true;
+    formMenu.value = null;
+    formParentId.value = parent?.id ?? null;
+    formVisible.value = true;
 };
 
 const openEdit = (row: MenuNode) => {
-    editingId.value = row.id;
-    const actions = ['query'];
-    buttonChildren(row).forEach((child) => {
-        const action = actionOfButton(child);
-        if (action && !actions.includes(action)) actions.push(action);
-    });
-    Object.assign(form, {
-        parentId: row.parentId ?? null,
-        title: row.title,
-        name: row.name,
-        path: row.path || '',
-        icon: row.icon || '',
-        sort: row.sort ?? 0,
-        status: row.status ?? 1,
-        isPage: row.menuType !== 'DIR',
-        actions,
-    });
-    dialogVisible.value = true;
+    formMenu.value = row;
+    formParentId.value = row.parentId ?? null;
+    formVisible.value = true;
 };
 
-const handleSave = async () => {
-    if (!formRef.value || saving.value) return;
-    const valid = await formRef.value.validate().catch(() => false);
-    if (!valid) return;
-
-    saving.value = true;
-    const payload = {
-        parentId: form.parentId || null,
-        title: form.title,
-        name: form.name,
-        path: form.path || null,
-        icon: form.icon || null,
-        sort: form.sort ?? 0,
-        status: form.status,
-        page: form.isPage,
-        actions: form.isPage ? form.actions.filter((action) => action !== 'query') : [],
-    };
+const handleExport = async () => {
+    if (exporting.value) return;
+    exporting.value = true;
     try {
-        if (editingId.value) {
-            await systemApi.menuUpdate(editingId.value, payload);
-            ElMessage.success('菜单已更新');
-        } else {
-            await systemApi.menuCreate(payload);
-            ElMessage.success('菜单已新增');
-        }
-        dialogVisible.value = false;
-        await loadMenus();
+        const res = await systemApi.menuExport();
+        const data = res?.data || {};
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `menus-${stamp}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        ElMessage.success('菜单已导出');
     } catch {
         /* 错误提示已由请求拦截器统一处理 */
     } finally {
-        saving.value = false;
+        exporting.value = false;
     }
 };
 
@@ -424,6 +235,13 @@ onMounted(() => {
     }
 }
 
+.head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
 .table-wrap {
     padding: 18px 20px 14px;
     background: #fff;
@@ -443,24 +261,6 @@ onMounted(() => {
 
 .perm-tag {
     margin-left: 6px;
-}
-
-.form-tip {
-    margin-left: 10px;
-    font-size: 12px;
-    color: #a3a9b8;
-}
-
-.perm-preview {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.action-group {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
 }
 
 .empty-tip {

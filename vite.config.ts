@@ -62,6 +62,22 @@ export default defineConfig({
         hmr: {
             overlay: false,
         },
+        proxy: {
+            // 开发环境与生产 Nginx 保持一致：/api/** -> 后端并去掉 /api 前缀
+            '/api': {
+                target: 'http://localhost:8080',
+                changeOrigin: true,
+                rewrite: (requestPath) => requestPath.replace(/^\/api/, ''),
+            },
+            '/uploads': {
+                target: 'http://localhost:8080',
+                changeOrigin: true,
+            },
+            '/ws': {
+                target: 'ws://localhost:8080',
+                ws: true,
+            },
+        },
     },
     build: {
         chunkSizeWarningLimit: 2000,

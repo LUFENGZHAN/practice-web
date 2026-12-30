@@ -29,7 +29,7 @@
             <div class="stat-card">
                 <span class="stat-label">账号状态</span>
                 <span class="stat-value">正常</span>
-                <span class="stat-desc">登录方式：Token（Authorization 请求头）</span>
+                <span class="stat-desc">当前账号状态正常</span>
             </div>
             <div class="stat-card">
                 <span class="stat-label">快捷入口</span>

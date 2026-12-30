@@ -155,11 +155,11 @@ import systemApi from '@/api/system';
 import { useToken } from '@/pinia/modules/pinia-token';
 
 interface UserRow {
-    id: number;
+    id: string;
     username: string;
     nickname: string | null;
     email: string | null;
-    roleId: number | null;
+    roleId: string | null;
     roleCode: string | null;
     roleName: string | null;
     status: number;
@@ -167,7 +167,7 @@ interface UserRow {
 }
 
 interface RoleOption {
-    id: number;
+    id: string;
     code: string;
     name: string;
 }
@@ -187,7 +187,7 @@ const keyword = ref('');
 const roleOptions = ref<RoleOption[]>([]);
 
 const dialogVisible = ref(false);
-const editingId = ref<number | null>(null);
+const editingId = ref<string | null>(null);
 const formRef = ref<FormInstance>();
 
 const form = reactive<{
@@ -195,7 +195,7 @@ const form = reactive<{
     password: string;
     nickname: string;
     email: string;
-    roleId: number | null;
+    roleId: string | null;
     status: number;
 }>({
     username: '',

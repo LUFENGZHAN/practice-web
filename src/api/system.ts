@@ -15,21 +15,21 @@ export default {
             data
         })
     },
-    userUpdate(id: number, data: any) {
+    userUpdate(id: string, data: any) {
         return window.request({
             url: `/api/admin/system/users/${id}`,
             method: 'put',
             data
         })
     },
-    userResetPassword(id: number, data: { password: string }) {
+    userResetPassword(id: string, data: { password: string }) {
         return window.request({
             url: `/api/admin/system/users/${id}/password`,
             method: 'put',
             data
         })
     },
-    userDelete(id: number) {
+    userDelete(id: string) {
         return window.request({
             url: `/api/admin/system/users/${id}`,
             method: 'delete'
@@ -56,14 +56,14 @@ export default {
             data
         })
     },
-    roleUpdate(id: number, data: any) {
+    roleUpdate(id: string, data: any) {
         return window.request({
             url: `/api/admin/system/roles/${id}`,
             method: 'put',
             data
         })
     },
-    roleDelete(id: number) {
+    roleDelete(id: string) {
         return window.request({
             url: `/api/admin/system/roles/${id}`,
             method: 'delete'
@@ -84,17 +84,30 @@ export default {
             data
         })
     },
-    menuUpdate(id: number, data: any) {
+    menuUpdate(id: string, data: any) {
         return window.request({
             url: `/api/admin/system/menus/${id}`,
             method: 'put',
             data
         })
     },
-    menuDelete(id: number) {
+    menuDelete(id: string) {
         return window.request({
             url: `/api/admin/system/menus/${id}`,
             method: 'delete'
+        })
+    },
+    menuExport() {
+        return window.request({
+            url: '/api/admin/system/menus/export',
+            method: 'get'
+        })
+    },
+    menuImport(data: { menus: any[] }) {
+        return window.request({
+            url: '/api/admin/system/menus/import',
+            method: 'post',
+            data
         })
     },
 }
