@@ -3,7 +3,7 @@ export default {
     upload(data: FormData, config?: Record<string, any>) {
         return window.request({
             ...config,
-            url: '/files/upload',
+            url: '/api/admin/files/upload',
             method: 'post',
             data
         })

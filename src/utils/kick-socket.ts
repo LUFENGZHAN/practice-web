@@ -22,9 +22,14 @@ const readCachedToken = () => {
 };
 
 const buildUrl = (token: string) => {
-    const base = (import.meta.env.VITE_BASE_API || '').replace(/\/+$/, '');
-    const wsBase = base.replace(/^http/i, 'ws');
-    return `${wsBase}/ws?token=${encodeURIComponent(token)}`;
+    // 生产环境同源部署，WebSocket 直接使用当前站点 origin 的 /ws；开发环境允许指向 .env 配置的服务地址
+    const base = import.meta.env.PROD
+        ? window.location.origin
+        : (import.meta.env.VITE_BASE_API || window.location.origin);
+    const url = new URL('/ws', base);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('token', token);
+    return url.toString();
 };
 
 const stopHeartbeat = () => {

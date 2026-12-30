@@ -3,35 +3,35 @@ export default {
     // ---------- 用户管理 ----------
     userList(params: { keyword?: string; page?: number; size?: number }) {
         return window.request({
-            url: '/system/users',
+            url: '/api/admin/system/users',
             method: 'get',
             params
         })
     },
     userCreate(data: any) {
         return window.request({
-            url: '/system/users',
+            url: '/api/admin/system/users',
             method: 'post',
             data
         })
     },
     userUpdate(id: number, data: any) {
         return window.request({
-            url: `/system/users/${id}`,
+            url: `/api/admin/system/users/${id}`,
             method: 'put',
             data
         })
     },
     userResetPassword(id: number, data: { password: string }) {
         return window.request({
-            url: `/system/users/${id}/password`,
+            url: `/api/admin/system/users/${id}/password`,
             method: 'put',
             data
         })
     },
     userDelete(id: number) {
         return window.request({
-            url: `/system/users/${id}`,
+            url: `/api/admin/system/users/${id}`,
             method: 'delete'
         })
     },
@@ -39,33 +39,33 @@ export default {
     // ---------- 角色管理 ----------
     roleList() {
         return window.request({
-            url: '/system/roles',
+            url: '/api/admin/system/roles',
             method: 'get'
         })
     },
     roleOptions() {
         return window.request({
-            url: '/system/roles/options',
+            url: '/api/admin/system/roles/options',
             method: 'get'
         })
     },
     roleCreate(data: any) {
         return window.request({
-            url: '/system/roles',
+            url: '/api/admin/system/roles',
             method: 'post',
             data
         })
     },
     roleUpdate(id: number, data: any) {
         return window.request({
-            url: `/system/roles/${id}`,
+            url: `/api/admin/system/roles/${id}`,
             method: 'put',
             data
         })
     },
     roleDelete(id: number) {
         return window.request({
-            url: `/system/roles/${id}`,
+            url: `/api/admin/system/roles/${id}`,
             method: 'delete'
         })
     },
@@ -73,27 +73,27 @@ export default {
     // ---------- 菜单管理 ----------
     menuTree() {
         return window.request({
-            url: '/system/menus',
+            url: '/api/admin/system/menus',
             method: 'get'
         })
     },
     menuCreate(data: any) {
         return window.request({
-            url: '/system/menus',
+            url: '/api/admin/system/menus',
             method: 'post',
             data
         })
     },
     menuUpdate(id: number, data: any) {
         return window.request({
-            url: `/system/menus/${id}`,
+            url: `/api/admin/system/menus/${id}`,
             method: 'put',
             data
         })
     },
     menuDelete(id: number) {
         return window.request({
-            url: `/system/menus/${id}`,
+            url: `/api/admin/system/menus/${id}`,
             method: 'delete'
         })
     },

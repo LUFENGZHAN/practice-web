@@ -12,7 +12,11 @@ const options = {
     key: 'c6f8a0d1b7c247c9e6d92b349e1c8b58c47a1ab5f6a36fffbf4b39b7459ce61a',
 }
 // 使用 Token（Authorization 请求头）鉴权，不再依赖 Cookie
-const axiosCreate = axios.create({ baseURL: import.meta.env.VITE_BASE_API, timeout: 15000, withCredentials: false })
+// 生产环境同源部署（Nginx 代理 /api/**），直接使用当前站点 origin；开发环境由 .env 的 VITE_BASE_API 指定后端
+const baseURL = import.meta.env.PROD
+    ? window.location.origin
+    : (import.meta.env.VITE_BASE_API || window.location.origin)
+const axiosCreate = axios.create({ baseURL, timeout: 15000, withCredentials: false })
 
 axiosCreate.interceptors.request.use(
     config => {
