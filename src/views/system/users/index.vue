@@ -20,7 +20,7 @@
                 <el-button @click="handleReset">重置</el-button>
             </div>
 
-            <el-table v-loading="loading" :data="users" stripe>
+            <el-table :data="users" stripe>
                 <el-table-column prop="username" label="账号" min-width="130" />
                 <el-table-column prop="nickname" label="昵称" min-width="120">
                     <template #default="{ row }">
@@ -174,7 +174,6 @@ const tokenStore = useToken();
 const can = (permission: string) => tokenStore.hasPermission(permission);
 const currentUserId = computed(() => tokenStore.userInfo?.id);
 
-const loading = ref(false);
 const saving = ref(false);
 const users = ref<UserRow[]>([]);
 const total = ref(0);
@@ -230,7 +229,6 @@ const pwdRules: FormRules = {
 };
 
 const loadUsers = async () => {
-    loading.value = true;
     try {
         const res = await systemApi.userList({
             keyword: keyword.value || undefined,
@@ -242,8 +240,6 @@ const loadUsers = async () => {
         total.value = Number(data.total || 0);
     } catch {
         /* 错误提示已由请求拦截器统一处理 */
-    } finally {
-        loading.value = false;
     }
 };
 

@@ -16,6 +16,13 @@ export interface MenuNode {
     children: MenuNode[];
 }
 
+/** 菜单分页列表行（扁平结构，带上级菜单名称） */
+export interface MenuRow extends Omit<MenuNode, 'children'> {
+    parentTitle: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
 export interface TreeOption {
     value: string;
     label: string;

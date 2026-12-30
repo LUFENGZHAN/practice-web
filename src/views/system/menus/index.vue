@@ -9,18 +9,28 @@
         </PageHeader>
 
         <div class="table-wrap">
-            <el-table
-                v-loading="loading"
-                :data="menus"
-                row-key="id"
-                default-expand-all
-                :tree-props="{ children: 'children' }"
-                stripe
-            >
+            <div class="table-toolbar">
+                <el-input
+                    v-model.trim="keyword"
+                    placeholder="按菜单名称、路由名称、路径或权限搜索"
+                    clearable
+                    style="width: 260px"
+                    @keyup.enter="handleSearch"
+                    @clear="handleSearch"
+                />
+                <el-button type="primary" @click="handleSearch">搜索</el-button>
+                <el-button @click="handleReset">重置</el-button>
+            </div>
+            <el-table :data="menuRows" stripe>
                 <el-table-column label="菜单名称" min-width="190">
                     <template #default="{ row }">
                         <span>{{ row.title }}</span>
                         <el-tag v-if="row.menuType === 'DIR'" size="small" type="warning" effect="plain" class="type-tag">目录</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="上级菜单" min-width="140">
+                    <template #default="{ row }">
+                        <span>{{ row.parentTitle || '顶级' }}</span>
                     </template>
                 </el-table-column>
                 <el-table-column label="路由名称" min-width="120">
@@ -44,7 +54,7 @@
                         <template v-if="row.menuType === 'PAGE' && row.permission">
                             <el-tag size="small" effect="plain">查</el-tag>
                             <el-tag
-                                v-for="action in actionTags(row as MenuNode)"
+                                v-for="action in actionTags(row as MenuRow)"
                                 :key="action.key"
                                 size="small"
                                 type="success"
@@ -71,28 +81,42 @@
                             v-if="row.menuType === 'DIR' && can('system:menu:add')"
                             link
                             type="primary"
-                            @click="openCreate(row as MenuNode)"
+                            @click="openCreate(toFormMenu(row as MenuRow))"
                         >
                             新增子菜单
                         </el-button>
-                        <el-button v-if="can('system:menu:edit')" link type="primary" @click="openEdit(row as MenuNode)">编辑</el-button>
-                        <el-button v-if="can('system:menu:delete')" link type="danger" @click="handleDelete(row as MenuNode)">删除</el-button>
+                        <el-button v-if="can('system:menu:edit')" link type="primary" @click="openEdit(toFormMenu(row as MenuRow))">编辑</el-button>
+                        <el-button v-if="can('system:menu:delete')" link type="danger" @click="handleDelete(row as MenuRow)">删除</el-button>
                     </template>
                 </el-table-column>
                 <template #empty>
-                    <div class="empty-tip">暂无菜单数据</div>
+                    <div class="empty-tip">{{ appliedKeyword ? '没有匹配的菜单' : '暂无菜单数据' }}</div>
                 </template>
             </el-table>
+
+            <div class="table-foot">
+                <span>共 {{ total }} 条</span>
+                <el-pagination
+                    v-model:current-page="page"
+                    v-model:page-size="size"
+                    :total="total"
+                    :page-sizes="[10, 20, 50]"
+                    layout="sizes, prev, pager, next"
+                    background
+                    @current-change="loadMenuList"
+                    @size-change="handleSizeChange"
+                />
+            </div>
         </div>
 
         <MenuFormDialog
             v-model="formVisible"
             :menu="formMenu"
             :default-parent-id="formParentId"
-            :menus="menus"
-            @saved="loadMenus"
+            :menus="treeMenus"
+            @saved="handleReload"
         />
-        <MenuImportDialog v-model="importVisible" @imported="loadMenus" />
+        <MenuImportDialog v-model="importVisible" @imported="handleReload" />
     </div>
 </template>
 
@@ -103,22 +127,27 @@ import systemApi from '@/api/system';
 import { useToken } from '@/pinia/modules/pinia-token';
 import MenuFormDialog from './components/MenuFormDialog.vue';
 import MenuImportDialog from './components/MenuImportDialog.vue';
-import type { MenuNode } from './types';
+import type { MenuNode, MenuRow } from './types';
 
 const tokenStore = useToken();
 const can = (permission: string) => tokenStore.hasPermission(permission);
 const canView = computed(() => can('system:menu') || can('system:role'));
 
-const loading = ref(false);
 const exporting = ref(false);
-const menus = ref<MenuNode[]>([]);
+const menuRows = ref<MenuRow[]>([]);
+const treeMenus = ref<MenuNode[]>([]);
+const keyword = ref('');
+const appliedKeyword = ref('');
+const total = ref(0);
+const page = ref(1);
+const size = ref(10);
 
 const formVisible = ref(false);
 const formMenu = ref<MenuNode | null>(null);
 const formParentId = ref<string | null>(null);
 const importVisible = ref(false);
 
-const actionTags = (row: MenuNode) => {
+const actionTags = (row: MenuRow) => {
     const base = row.permission || '';
     if (!base) return [];
     const perms: string[] = Array.isArray(row.permissions) ? row.permissions : [];
@@ -129,16 +158,52 @@ const actionTags = (row: MenuNode) => {
     ].filter((action) => perms.includes(`${base}:${action.key}`));
 };
 
-const loadMenus = async () => {
-    loading.value = true;
+const toFormMenu = (row: MenuRow): MenuNode => ({ ...row, children: [] });
+
+const loadMenuList = async () => {
     try {
-        const res = await systemApi.menuTree();
-        menus.value = (res?.data || []) as MenuNode[];
+        const res = await systemApi.menuList({
+            keyword: appliedKeyword.value.trim() || undefined,
+            page: page.value,
+            size: size.value,
+        });
+        const data = res?.data || {};
+        menuRows.value = (data.list || []) as MenuRow[];
+        total.value = Number(data.total || 0);
     } catch {
         /* 错误提示已由请求拦截器统一处理 */
-    } finally {
-        loading.value = false;
     }
+};
+
+const loadMenuTree = async () => {
+    try {
+        const res = await systemApi.menuTree();
+        treeMenus.value = (res?.data || []) as MenuNode[];
+    } catch {
+        /* 错误提示已由请求拦截器统一处理 */
+    }
+};
+
+const handleReload = async () => {
+    await Promise.all([loadMenuList(), loadMenuTree()]);
+};
+
+const handleSearch = () => {
+    appliedKeyword.value = keyword.value;
+    page.value = 1;
+    loadMenuList();
+};
+
+const handleReset = () => {
+    keyword.value = '';
+    appliedKeyword.value = '';
+    page.value = 1;
+    loadMenuList();
+};
+
+const handleSizeChange = () => {
+    page.value = 1;
+    loadMenuList();
 };
 
 const openCreate = (parent?: MenuNode) => {
@@ -179,7 +244,7 @@ const handleExport = async () => {
     }
 };
 
-const handleDelete = async (row: MenuNode) => {
+const handleDelete = async (row: MenuRow) => {
     try {
         await ElMessageBox.confirm(`确定删除菜单「${row.title}」吗？`, '删除菜单', {
             confirmButtonText: '删除',
@@ -192,14 +257,18 @@ const handleDelete = async (row: MenuNode) => {
     try {
         await systemApi.menuDelete(row.id);
         ElMessage.success('菜单已删除');
-        await loadMenus();
+        if (menuRows.value.length === 1 && page.value > 1) {
+            page.value -= 1;
+        }
+        await handleReload();
     } catch {
         /* 错误提示已由请求拦截器统一处理 */
     }
 };
 
 onMounted(() => {
-    loadMenus();
+    loadMenuList();
+    loadMenuTree();
 });
 </script>
 
@@ -216,6 +285,22 @@ onMounted(() => {
     border: 1px solid #eef1f6;
     border-radius: 16px;
     box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
+}
+
+.table-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.table-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+    font-size: 12px;
+    color: #a3a9b8;
 }
 
 .muted {

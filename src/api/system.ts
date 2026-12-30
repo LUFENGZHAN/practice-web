@@ -1,7 +1,7 @@
 /** 系统管理接口：用户 / 角色 / 菜单（后端按 RBAC 权限校验，无权限返回 403） */
 export default {
     // ---------- 用户管理 ----------
-    userList(params: { keyword?: string; page?: number; size?: number }) {
+    userList(params: { keyword?: string; page?: number; size?: number; paged?: boolean }) {
         return window.request({
             url: '/api/admin/system/users',
             method: 'get',
@@ -37,10 +37,11 @@ export default {
     },
 
     // ---------- 角色管理 ----------
-    roleList() {
+    roleList(params?: { keyword?: string; page?: number; size?: number; paged?: boolean }) {
         return window.request({
             url: '/api/admin/system/roles',
-            method: 'get'
+            method: 'get',
+            params
         })
     },
     roleOptions() {
@@ -75,6 +76,13 @@ export default {
         return window.request({
             url: '/api/admin/system/menus',
             method: 'get'
+        })
+    },
+    menuList(params?: { keyword?: string; page?: number; size?: number; paged?: boolean }) {
+        return window.request({
+            url: '/api/admin/system/menus/list',
+            method: 'get',
+            params
         })
     },
     menuCreate(data: any) {

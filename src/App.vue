@@ -1,5 +1,5 @@
 <template>
-	<el-config-provider :theme-overrides="themeOverrides">
+	<el-config-provider :locale="zhCn" :theme-overrides="themeOverrides">
 		<div class="app-container">
 			<div class="loading" v-if="store.loading">
 				<div class="loader"></div>
@@ -11,6 +11,7 @@
 
 <script lang="ts" setup>
 import useStore from '@/pinia/modules/pinia-token';
+import zhCn from 'element-plus/es/locale/lang/zh-cn';
 const store = useStore();
 
 const themeOverrides = {

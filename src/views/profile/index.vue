@@ -37,35 +37,65 @@
             <div class="panel-head">
                 <div>
                     <h3>登录设备</h3>
-                    <span>同一账号可在 PC、App 等多端同时在线，可随时下线其他设备</span>
+                    <span>同一账号可在 PC、App 等多端同时在线；被下线或已退出的设备会保留在离线列表</span>
                 </div>
                 <el-button :loading="loading" @click="loadSessions">刷新列表</el-button>
             </div>
-            <el-table :data="sessions" stripe>
-                <el-table-column label="设备" min-width="220">
-                    <template #default="{ row }">
-                        <div class="device-cell">
-                            <span class="device-dot" :class="{ current: row.current }"></span>
-                            <div class="device-info">
-                                <span class="device-name">{{ row.device || '未知设备' }}</span>
-                                <el-tag v-if="row.current" size="small" type="success" effect="light">当前设备</el-tag>
+            <div v-for="group in sessionGroups" :key="group.key" class="device-group">
+                <div class="group-head">
+                    <span class="group-title">{{ group.title }}</span>
+                    <span class="group-count">{{ group.items.length }} 台</span>
+                </div>
+                <el-table :data="group.items" stripe>
+                    <el-table-column label="设备" min-width="220">
+                        <template #default="{ row }">
+                            <div class="device-cell">
+                                <span
+                                    class="device-dot"
+                                    :class="{ current: row.current, offline: !row.online }"
+                                ></span>
+                                <div class="device-info">
+                                    <span class="device-name">{{ row.device || '未知设备' }}</span>
+                                    <el-tag v-if="row.current" size="small" type="success" effect="light">当前设备</el-tag>
+                                </div>
                             </div>
-                        </div>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="状态" width="90">
+                        <template #default="{ row }">
+                            <el-tag
+                                size="small"
+                                :type="row.online ? 'success' : 'info'"
+                                effect="light"
+                            >
+                                {{ row.online ? '在线' : '离线' }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="ip" label="IP 地址" min-width="150" />
+                    <el-table-column prop="loginAt" label="登录时间" min-width="190" />
+                    <el-table-column label="操作" width="140" align="right">
+                        <template #default="{ row }">
+                            <el-button
+                                v-if="row.online && !row.current"
+                                type="danger"
+                                link
+                                @click="handleKick(row as SessionItem)"
+                            >
+                                下线
+                            </el-button>
+                            <span v-else-if="row.current" class="self-tip">当前设备</span>
+                            <span v-else class="self-tip">-</span>
+                        </template>
+                    </el-table-column>
+                    <template #empty>
+                        <div class="empty-tip">{{ loading ? '加载中...' : group.empty }}</div>
                     </template>
-                </el-table-column>
-                <el-table-column prop="ip" label="IP 地址" min-width="150" />
-                <el-table-column prop="loginAt" label="登录时间" min-width="190" />
-                <el-table-column label="操作" width="140" align="right">
-                    <template #default="{ row }">
-                        <el-button v-if="!row.current" type="danger" link @click="handleKick(row as SessionItem)">下线</el-button>
-                        <span v-else class="self-tip">当前设备</span>
-                    </template>
-                </el-table-column>
-                <template #empty>
-                    <div class="empty-tip">{{ loading ? '加载中...' : '暂无登录设备' }}</div>
-                </template>
-            </el-table>
-            <div class="table-foot">共 {{ sessions.length }} 台登录设备</div>
+                </el-table>
+            </div>
+            <div class="table-foot">
+                共 {{ sessions.length }} 台登录设备（在线 {{ onlineCount }} · 离线 {{ offlineCount }}）
+            </div>
         </div>
     </div>
 </template>
@@ -84,6 +114,7 @@ interface SessionItem {
     userAgent?: string;
     loginAt: string;
     current: boolean;
+    online: boolean;
 }
 
 const tokenStore = useToken();
@@ -92,6 +123,22 @@ const avatarUrl = computed(() => userInfo.value?.avatar || avatarImg);
 
 const sessions = ref<SessionItem[]>([]);
 const loading = ref(false);
+const onlineCount = computed(() => sessions.value.filter((item) => item.online).length);
+const offlineCount = computed(() => sessions.value.length - onlineCount.value);
+const sessionGroups = computed(() => [
+    {
+        key: 'online',
+        title: '在线设备',
+        items: sessions.value.filter((item) => item.online),
+        empty: '暂无在线设备',
+    },
+    {
+        key: 'offline',
+        title: '离线设备',
+        items: sessions.value.filter((item) => !item.online),
+        empty: '暂无离线设备',
+    },
+]);
 
 const avatarUploading = ref(false);
 const avatarInputRef = ref<HTMLInputElement | null>(null);
@@ -134,7 +181,8 @@ const loadSessions = async () => {
     loading.value = true;
     try {
         const res = await auth.sessions();
-        sessions.value = (res?.data || []) as SessionItem[];
+        const list = (res?.data || []) as SessionItem[];
+        sessions.value = list.map((item) => ({ ...item, online: item.online !== false }));
     } catch {
         /* 401 等错误已由请求拦截器统一处理 */
     } finally {
@@ -280,6 +328,28 @@ onMounted(async () => {
     }
 }
 
+.device-group + .device-group {
+    margin-top: 18px;
+}
+
+.group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+
+    .group-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #1f2430;
+    }
+
+    .group-count {
+        font-size: 12px;
+        color: #a3a9b8;
+    }
+}
+
 .device-cell {
     display: flex;
     align-items: center;
@@ -290,13 +360,18 @@ onMounted(async () => {
         height: 8px;
         flex-shrink: 0;
         border-radius: 50%;
-        /* 列表中的会话均为在线设备：绿点表示在线；当前设备用青色光晕区分 */
+        /* 在线设备绿点；当前设备青色光晕；离线设备灰点 */
         background: #10b981;
         box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
 
         &.current {
             background: #00c8d4;
             box-shadow: 0 0 0 3px rgba(0, 200, 212, 0.2);
+        }
+
+        &.offline {
+            background: #c0c6d4;
+            box-shadow: 0 0 0 3px rgba(160, 167, 184, 0.16);
         }
     }
 

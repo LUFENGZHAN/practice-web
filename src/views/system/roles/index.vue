@@ -10,7 +10,19 @@
         </PageHeader>
 
         <div class="table-wrap">
-            <el-table v-loading="loading" :data="roles" stripe>
+            <div class="table-toolbar">
+                <el-input
+                    v-model.trim="keyword"
+                    placeholder="按角色名称、编码或描述搜索"
+                    clearable
+                    style="width: 260px"
+                    @keyup.enter="handleSearch"
+                    @clear="handleSearch"
+                />
+                <el-button type="primary" @click="handleSearch">搜索</el-button>
+                <el-button @click="handleReset">重置</el-button>
+            </div>
+            <el-table :data="roles" stripe>
                 <el-table-column prop="code" label="角色编码" min-width="130">
                     <template #default="{ row }">
                         <el-tag size="small" effect="plain">{{ row.code }}</el-tag>
@@ -38,9 +50,23 @@
                     </template>
                 </el-table-column>
                 <template #empty>
-                    <div class="empty-tip">暂无角色数据</div>
+                    <div class="empty-tip">{{ appliedKeyword ? '没有匹配的角色' : '暂无角色数据' }}</div>
                 </template>
             </el-table>
+
+            <div class="table-foot">
+                <span>共 {{ total }} 条</span>
+                <el-pagination
+                    v-model:current-page="page"
+                    v-model:page-size="size"
+                    :total="total"
+                    :page-sizes="[10, 20, 50]"
+                    layout="sizes, prev, pager, next"
+                    background
+                    @current-change="loadRoles"
+                    @size-change="handleSizeChange"
+                />
+            </div>
         </div>
 
         <el-dialog
@@ -77,7 +103,7 @@
                     <span v-if="editingId && isBuiltin(editingCode)" class="form-tip">内置角色不能停用</span>
                 </el-form-item>
                 <el-form-item label="页面权限">
-                    <div v-loading="menusLoading" class="menu-tree-box">
+                    <div class="menu-tree-box">
                         <el-tree
                             :data="menus"
                             node-key="id"
@@ -179,11 +205,15 @@ const ACTION_DEFS = [
 const tokenStore = useToken();
 const can = (permission: string) => tokenStore.hasPermission(permission);
 
-const loading = ref(false);
 const saving = ref(false);
 const menusLoading = ref(false);
 const roles = ref<RoleRow[]>([]);
 const menus = ref<MenuNode[]>([]);
+const keyword = ref('');
+const appliedKeyword = ref('');
+const total = ref(0);
+const page = ref(1);
+const size = ref(10);
 
 const dialogVisible = ref(false);
 const editingId = ref<string | null>(null);
@@ -214,15 +244,36 @@ const rules: FormRules = {
 const isBuiltin = (code: string) => code === 'admin' || code === 'user';
 
 const loadRoles = async () => {
-    loading.value = true;
     try {
-        const res = await systemApi.roleList();
-        roles.value = (res?.data || []) as RoleRow[];
+        const res = await systemApi.roleList({
+            keyword: appliedKeyword.value.trim() || undefined,
+            page: page.value,
+            size: size.value,
+        });
+        const data = res?.data || {};
+        roles.value = (data.list || []) as RoleRow[];
+        total.value = Number(data.total || 0);
     } catch {
         /* 错误提示已由请求拦截器统一处理 */
-    } finally {
-        loading.value = false;
     }
+};
+
+const handleSearch = () => {
+    appliedKeyword.value = keyword.value;
+    page.value = 1;
+    loadRoles();
+};
+
+const handleReset = () => {
+    keyword.value = '';
+    appliedKeyword.value = '';
+    page.value = 1;
+    loadRoles();
+};
+
+const handleSizeChange = () => {
+    page.value = 1;
+    loadRoles();
 };
 
 const loadMenus = async () => {
@@ -395,6 +446,9 @@ const handleDelete = async (row: RoleRow) => {
     try {
         await systemApi.roleDelete(row.id);
         ElMessage.success('角色已删除');
+        if (roles.value.length === 1 && page.value > 1) {
+            page.value -= 1;
+        }
         await loadRoles();
     } catch {
         /* 错误提示已由请求拦截器统一处理 */
@@ -419,6 +473,22 @@ onMounted(() => {
     border: 1px solid #eef1f6;
     border-radius: 16px;
     box-shadow: 0 8px 20px rgba(31, 36, 48, 0.04);
+}
+
+.table-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.table-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 14px;
+    font-size: 12px;
+    color: #a3a9b8;
 }
 
 .builtin-tag {

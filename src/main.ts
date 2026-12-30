@@ -24,8 +24,9 @@ app.use(directive);
 
 import 'element-plus/dist/index.css'
 import ElementPlus from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 
-app.use(ElementPlus)
+app.use(ElementPlus, { locale: zhCn })
 import elementGlobal from './plugins/element-global';
 app.use(elementGlobal);
 // 挂载app
