@@ -50,31 +50,21 @@
                 </div>
             </section>
 
-            <section class="login-card">
+            <section class="login-card" :class="{ 'is-register': mode === 'register' }">
                 <div class="card-header">
                     <h2>{{ mode === 'login' ? '欢迎回来' : '创建账号' }}</h2>
                     <p>{{ mode === 'login' ? '登录你的账号，继续今天的创作与协作' : '注册一个普通用户账号，立即开始使用平台' }}</p>
                 </div>
 
                 <template v-if="mode === 'login'">
-                    <div class="login-tabs">
-                        <button
-                            type="button"
-                            class="tab-btn"
-                            :class="{ active: activeTab === 'account' }"
-                            @click="activeTab = 'account'"
-                        >
-                            账号登录
-                        </button>
-                        <button
-                            type="button"
-                            class="tab-btn"
-                            :class="{ active: activeTab === 'qr' }"
-                            @click="activeTab = 'qr'"
-                        >
-                            扫码登录
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        class="corner-ribbon"
+                        :title="activeTab === 'account' ? '切换为扫码登录' : '切换为账号登录'"
+                        @click="activeTab = activeTab === 'account' ? 'qr' : 'account'"
+                    >
+                        {{ activeTab === 'account' ? '扫码登录' : '账号登录' }}
+                    </button>
 
                     <el-form
                         v-if="activeTab === 'account'"
@@ -521,7 +511,7 @@ const startQr = async () => {
         if (!data.ticket || !data.content) throw new Error('获取二维码失败');
         qrTicket.value = data.ticket;
         qrImage.value = await toDataURL(String(data.content), {
-            width: 220,
+            width: 180,
             margin: 1,
             color: { dark: '#0d1229', light: '#ffffff' },
         });
@@ -798,19 +788,29 @@ const onForgot = () => {
 }
 
 .login-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
     width: 420px;
     flex-shrink: 0;
+    height: 480px;
     padding: 44px 40px 32px;
     box-sizing: border-box;
     background: rgba(255, 255, 255, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.7);
     border-radius: 24px;
+    overflow: hidden;
     box-shadow: 0 24px 60px rgba(8, 12, 38, 0.35);
     backdrop-filter: blur(18px);
     animation: fade-up 0.7s 0.12s ease both;
 
+    &.is-register {
+        height: auto;
+        min-height: 480px;
+    }
+
     .card-header {
-        margin-bottom: 32px;
+        margin-bottom: 24px;
 
         h2 {
             font-size: 26px;
@@ -834,7 +834,7 @@ const onForgot = () => {
     }
 
     :deep(.el-form-item) {
-        margin-bottom: 24px;
+        margin-bottom: 22px;
     }
 
     :deep(.el-form-item__error) {
@@ -874,7 +874,7 @@ const onForgot = () => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: -6px 0 22px;
+    margin: 0 0 20px;
 
     :deep(.el-checkbox__label) {
         font-size: 13px;
@@ -927,42 +927,36 @@ const onForgot = () => {
 }
 
 .card-footer {
-    margin-top: 28px;
+    margin-top: 18px;
     text-align: center;
     font-size: 12px;
     color: #a3a9b8;
 }
 
-.login-tabs {
-    display: flex;
-    gap: 8px;
-    padding: 4px;
-    margin-bottom: 24px;
-    background: #f1f4f9;
-    border-radius: 12px;
+.corner-ribbon {
+    position: absolute;
+    top: 20px;
+    right: -40px;
+    z-index: 2;
+    width: 160px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    background: linear-gradient(135deg, #00c8d4 0%, #3b82f6 100%);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    line-height: 32px;
+    text-align: center;
+    white-space: nowrap;
+    transform: rotate(45deg);
+    box-shadow: 0 3px 10px rgba(8, 12, 38, 0.16);
+    cursor: pointer;
+    transition: filter 0.2s ease;
 
-    .tab-btn {
-        flex: 1;
-        height: 38px;
-        font-size: 14px;
-        font-weight: 500;
-        color: #6b7280;
-        background: transparent;
-        border: none;
-        border-radius: 9px;
-        cursor: pointer;
-        transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
-
-        &:hover {
-            color: #008e9b;
-        }
-
-        &.active {
-            color: #008e9b;
-            font-weight: 600;
-            background: #fff;
-            box-shadow: 0 2px 8px rgba(31, 36, 48, 0.08);
-        }
+    &:hover {
+        filter: brightness(1.08);
     }
 }
 
@@ -976,15 +970,15 @@ const onForgot = () => {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 6px 0 4px;
+    padding: 0;
 
     .qr-box {
         position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 240px;
-        height: 240px;
+        width: 180px;
+        height: 180px;
         background: #fff;
         border: 1px solid #e3e7f0;
         border-radius: 16px;
@@ -992,8 +986,8 @@ const onForgot = () => {
         overflow: hidden;
 
         .qr-image {
-            width: 220px;
-            height: 220px;
+            width: 164px;
+            height: 164px;
             display: block;
         }
 
@@ -1039,7 +1033,8 @@ const onForgot = () => {
     }
 
     .qr-tip {
-        margin: 16px 0 0;
+        margin: 12px 0 0;
+        height: 36px;
         font-size: 13px;
         color: #8a90a2;
         text-align: center;
@@ -1048,7 +1043,8 @@ const onForgot = () => {
 }
 
 .switch-line {
-    margin-top: 22px;
+    margin-top: auto;
+    padding-top: 16px;
     text-align: center;
     font-size: 13px;
     color: #6b7280;
@@ -1110,6 +1106,14 @@ const onForgot = () => {
     .login-card {
         width: min(420px, 100%);
         padding: 36px 28px 26px;
+    }
+}
+
+@media (max-height: 700px) {
+    .login-page {
+        overflow-y: auto;
+        padding: 20px 0;
+        box-sizing: border-box;
     }
 }
 </style>
